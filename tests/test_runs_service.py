@@ -159,41 +159,17 @@ class Database:
         self.closed = True
 
 
-def test_lock_refuses_old_runner_before_any_database_or_claim(tmp_path):
-    service = tmp_path / "homelab-task-runner.service"
-    service.mkdir()
-    (service / "cgroup.events").write_text("populated 1\nfrozen 0\n")
-    connection = Database()
-    with pytest.raises(locking.Refused, match="legacy_runner_active"):
-        with locking.runner_lock(connection, tmp_path):
-            pytest.fail("must not claim")
-    assert not connection.queries
-
-
-def test_lock_refuses_a_second_runs(tmp_path):
+def test_lock_refuses_a_second_runs():
     with pytest.raises(locking.Refused, match="runner_active"):
-        with locking.runner_lock(Database(False), tmp_path):
+        with locking.runner_lock(Database(False)):
             pytest.fail("must not claim")
 
 
-def test_lock_is_held_for_whole_runner_and_rechecks_legacy(tmp_path):
+def test_lock_is_held_for_whole_runner():
     connection = Database()
-    with locking.runner_lock(connection, tmp_path):
+    with locking.runner_lock(connection):
         assert not any("unlock" in query for query in connection.queries)
     assert any("unlock" in query for query in connection.queries)
-
-
-def test_lock_fails_closed_without_host_state(tmp_path):
-    with pytest.raises(locking.Refused, match="legacy_state_unavailable"):
-        with locking.runner_lock(Database(), tmp_path / "missing"):
-            pytest.fail("must not claim")
-
-
-def test_embedded_commit_and_other_commands_retain_host_behavior():
-    from tests.test_task_run import runner as old
-
-    for name in ("PREPARE", "CHECK", "COMMIT", "AGENT"):
-        assert getattr(task_run, name) == getattr(old, name)
 
 
 @pytest.mark.parametrize("harness", [None, "codex", "claude"])
@@ -202,7 +178,7 @@ def test_complete_attempt_uses_launcher_without_review(tmp_path, monkeypatch, ha
 
     from homelab.runs import launcher, slices
     from homelab.tasks.executors import Executor
-    from tests.test_task_run import ROOT
+    from tests.test_launcher import ROOT
 
     work = tmp_path / "copy"
     (work / ".git").mkdir(parents=True)
@@ -324,7 +300,7 @@ def test_healthcheck_answers_and_fails_on_a_dead_socket(tmp_path, monkeypatch):
         launcher.healthy()
 
 
-def test_legacy_claim_refuses_while_runs_holds_database_lock(monkeypatch, capsys):
+def test_claim_command_refuses_while_runs_holds_database_lock(monkeypatch, capsys):
     from homelab.tasks import claim
 
     connection = Database(False)
@@ -339,22 +315,6 @@ def test_legacy_claim_refuses_while_runs_holds_database_lock(monkeypatch, capsys
     assert claim.main([]) == 2
     assert claim.main(["--recover"]) == 2
     assert "runner_active" in capsys.readouterr().err
-
-
-def test_startup_rechecks_legacy_after_taking_database_lock(tmp_path):
-    class RacingDatabase(Database):
-        def execute(self, query, args=None):
-            if "try_advisory_lock" in query:
-                service = tmp_path / "homelab-task-runner.service"
-                service.mkdir()
-                (service / "cgroup.events").write_text("populated 1\n")
-            return super().execute(query, args)
-
-    connection = RacingDatabase()
-    with pytest.raises(locking.Refused, match="legacy_runner_active"):
-        with locking.runner_lock(connection, tmp_path):
-            pytest.fail("must not recover or claim")
-    assert any("unlock" in query for query in connection.queries)
 
 
 def test_compose_disables_runs_and_preserves_ownership_boundary():
@@ -373,7 +333,6 @@ def test_compose_disables_runs_and_preserves_ownership_boundary():
     assert service["healthcheck"]["test"][-1] == "--healthcheck"
     mounts = {mount["target"]: mount for mount in service["volumes"]}
     assert mounts["/srv/homelab/task-work"]["read_only"] is True
-    assert mounts["/run/host-services"]["read_only"] is True
     assert mounts["/run/secrets"]["read_only"] is True
     assert all(
         "docker.sock" not in str(mount) and "/login" not in str(mount) for mount in mounts.values()
@@ -423,28 +382,6 @@ def test_launcher_capture_enforces_deadline_and_output_limit(tmp_path, monkeypat
         assert calls == ["run", "stop"]
         assert (tmp_path / "out").stat().st_size <= 1024
     assert not launcher.active
-
-
-def test_readonly_host_flock_excludes_unchanged_manual_runner(tmp_path):
-    import fcntl
-
-    path = tmp_path / "run.lock"
-    path.touch()
-    with locking.host_run_lock(path):
-        with path.open("w") as manual:
-            with pytest.raises(BlockingIOError):
-                fcntl.flock(manual, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    with path.open("w") as manual:
-        fcntl.flock(manual, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with pytest.raises(locking.Refused, match="manual_run_active"):
-            with locking.host_run_lock(path):
-                pytest.fail("must not claim during manual run")
-
-
-def test_missing_host_flock_fails_closed(tmp_path):
-    with pytest.raises(locking.Refused, match="host_run_lock_unavailable"):
-        with locking.host_run_lock(tmp_path / "missing"):
-            pytest.fail("must not claim")
 
 
 def test_sanitized_git_view_never_reads_work_copy_config(tmp_path):
@@ -503,22 +440,15 @@ def test_default_branch_refusal_precedes_minting(tmp_path, monkeypatch):
         )
 
 
-def test_service_entry_refuses_legacy_runner_before_recovery_or_claim(
-    tmp_path, monkeypatch, caplog
-):
+def test_service_entry_refuses_second_runs_before_recovery_or_claim(monkeypatch, caplog):
     from homelab.runs import runner
 
-    service = tmp_path / "homelab-task-runner.service"
-    service.mkdir()
-    (service / "cgroup.events").write_text("populated 1\nfrozen 0\n")
-    database = Database()
+    database = Database(False)
 
     @contextmanager
     def connect(*args, **kwargs):
         yield database
 
-    lock = locking.runner_lock
-    monkeypatch.setattr(locking, "runner_lock", lambda connection: lock(connection, tmp_path))
     monkeypatch.setattr(runner.psycopg, "connect", connect)
     monkeypatch.setattr(runner.os, "geteuid", lambda: 21020)
     monkeypatch.setattr(runner.signal, "signal", lambda *args: None)
@@ -527,8 +457,8 @@ def test_service_entry_refuses_legacy_runner_before_recovery_or_claim(
     monkeypatch.setattr(runner, "store", lambda *args, **kwargs: pytest.fail("must not claim"))
     monkeypatch.setattr(runner.launcher, "stop_all", lambda: None)
     assert runner.main([]) == 2
-    assert not database.queries
-    assert "runner refused reason=legacy_runner_active" in caplog.text
+    assert database.queries == ["SELECT pg_try_advisory_lock(%s, %s)"]
+    assert "runner refused reason=runner_active" in caplog.text
 
 
 def test_ambiguous_ticket_claim_stops_before_recovery_beside_live_cli_workers(monkeypatch):
@@ -537,7 +467,6 @@ def test_ambiguous_ticket_claim_stops_before_recovery_beside_live_cli_workers(mo
     def unavailable(*args, **kwargs):
         raise runner.StoreUnavailable("database_error")
 
-    monkeypatch.setattr(runner, "run_lock_free", lambda: True)
     monkeypatch.setattr(runner, "store", unavailable)
     monkeypatch.setattr(runner, "recover", lambda: pytest.fail("live workers must stop first"))
     state = {"recovered": True, "slices": object()}

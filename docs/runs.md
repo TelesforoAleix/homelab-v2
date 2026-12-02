@@ -1,10 +1,10 @@
 # Run execution
 
-This document covers how coding work executes: the run API's internals, the `runs` service,
-the task store and the stopped host runner kept for rollback, with their provisioning, switch
-and rollback steps. Read it before changing `src/homelab/api/runs.py`,
-`src/homelab/contracts/run_api.py`, `src/homelab/runs/`, `src/homelab/tasks/`,
-`config/executors.yaml` or the task scripts. The wire contract for clients is
+This document covers how coding work executes: the run API's internals, the `runs` service and
+the task store, with their provisioning and enablement steps. `runs` is the only execution
+path. Read it before changing `src/homelab/api/runs.py`,
+`src/homelab/contracts/run_api.py`, `src/homelab/runs/`, `src/homelab/tasks/` or
+`config/executors.yaml`. The wire contract for clients is
 [run-api.md](run-api.md); the launcher it depends on is in
 [operations.md](operations.md#install-the-fixed-fence-launcher).
 
@@ -26,7 +26,7 @@ No repository policy lives in Postgres. API startup validates the file and
 level to an ordered list of Pi configurations or CLI harnesses; the first entry and its hash
 are recorded at submission. Dispatch replaces that initial choice with the executor permitted
 by usage before each ticket attempt or the first whole-run attempt. `runs` never reads
-`homelab_roles`; the table and legacy claim protocol remain for the installed rollback runner.
+`homelab_roles`; the table remains in the schema, read by no service.
 
 A ticket write or sealed check becomes one ordinary task on the serial `tasks` queue, deferred through
 Procrastinate in the run's transaction. Non-eval tickets choose their `ticket` role/level entries
@@ -64,7 +64,7 @@ tickets the same ticket path. Each request names its own executor; clients compo
 or cut/ticket chain and its later review. Eval writers deliver only to `eval/` branches;
 unmarked writers cannot deliver there. Both push paths retain the private-content check and
 record delivered commits normally. Eval diffs are no longer exported or read by `src/`, and
-`/v1/tasks/eval` returns 404. Its installed mounts and stopped rollback runner stay untouched.
+`/v1/tasks/eval` returns 404. Its installed export mount stays, unused.
 
 `check` is an eval-only write role with executor omitted. The platform fetches `base_commit`
 and `work.overlay.commit` from the authorized repository into an isolated Git store, transfers
@@ -107,8 +107,7 @@ process; the same hash names the document in a `422 invalid_request`.
 The platform image contains `python -m homelab.runs`. Compose defines it as `runs` under the
 opt-in `runs` profile, uid 21020 with no capabilities, Docker socket, host helper or published
 port. The node's private environment enables that profile for ordinary `homelab.service`
-starts. The old host runner is stopped and disabled, retained only for rollback; its scripts
-and unit remain installed.
+starts. It is the only execution path.
 
 Whole-run work uses a separate Procrastinate `runs` queue, with a library repository lock
 and two worker slots across slice, cut and review. Tickets keep their serial `tasks` loop.
@@ -116,8 +115,8 @@ and two worker slots across slice, cut and review. Tickets keep their serial `ta
 receive the setting, whose Compose default is empty. Only review requires read mode; cut
 accepts write mode to commit failing tests, as well as read mode. Review tries Claude first
 (sonnet at every level), then Codex gpt-6.1-sol high.
-The node enables both this setting and the Compose profile; the stopped host runner, lifetime
-locks and shared-directory prerequisites remain part of rollback and recovery.
+The node enables both this setting and the Compose profile; the lifetime lock and
+shared-directory prerequisites remain part of recovery.
 
 The launcher creates `run-<uuid>` work/run folders as uid 21000. No mirror is retained:
 each copy clones the existing branch or the remote default tip for a new branch, without
@@ -158,14 +157,9 @@ usage-reset gates still apply. Partial preparations are recorded before creation
 Public deny hits and unreadable deny lists end `failed:push_refused`, without matched content or paths.
 
 The Python runner uses the same task store and Procrastinate transactions directly over the
-API's database login. A session advisory lock `(157442, 1)` excludes another `runs`; legacy
-claim/recovery CLI processes take the same lock before touching the queue. Startup and each
-queue turn read a read-only bind of the host's `system.slice` cgroup parent and refuse a
-populated `homelab-task-runner.service`. Missing/unreadable host state fails closed. Binding
-the parent observes cgroup creation/removal without systemd or Docker access. A database
-session watchdog stops live launcher containers if the lock connection is lost. An
-exclusive flock on a read-only host lock-file bind also excludes manual invocations of the
-unchanged root task script; provisioning this ephemeral file is a switch prerequisite.
+API's database login. A session advisory lock `(157442, 1)` excludes another `runs`; the
+claim/recovery commands take the same lock before touching the queue. A database
+session watchdog stops live launcher containers if the lock connection is lost.
 
 The launcher creates each work folder using the existing `homelab-task` uid, refusing uid 0
 and 21020. Its root-controlled work parent prevents the runner replacing the folder between
@@ -189,43 +183,36 @@ only in process memory. The independent remote default-branch guard still applie
 Per-service secret copies are read-only; logs retain ids and fixed codes, never credentials
 or task content. The healthcheck requires an answering launcher socket. Because Compose binds
 the socket file's inode, restart `runs` after restarting the launcher socket, as with Factory's
-runner and sessions containers. Provisioning, switch prerequisites and rollback are in
+runner and sessions containers. Provisioning and switch prerequisites are in
 [operations](#runs-service).
 
 ## Coding tasks
 
-The active `runs` service executes tickets as described in [Run API](#run-api) and the
-[runbook](#runs-service). The following host-script layouts describe the
-stopped, installed rollback runner. Its optional review remains available only on that path;
-`runs` never reviews a ticket.
-
-`homelab-task-run` runs one ticket against one working copy; see the
-[runbook](#coding-tasks-in-a-container). Pi is the agent. It has no sandbox of
-its own, and model-generated commands and repository content are untrusted, so the containers
-are the boundary. By hand it stops at the check. The [task runner](#task-runner) calls it for
-each attempt at a queued task, with a review and the commit step.
+The `runs` service executes tickets as described in [Run API](#run-api) and the
+[runbook](#runs-service). Each attempt at a ticket runs one working copy through the steps
+below (`homelab.runs.task_run`); `runs` never reviews a ticket. Pi has no sandbox of its own,
+and model-generated commands and repository content are untrusted, so the containers are the
+boundary. A CLI harness worker replaces only the agent step, through `cli-run`.
 
 | Step | Runs | Network | Token | Read-only in the copy |
 |---|---|---|---|---|
 | prepare | checks the copy is clean and pins exist; `uv sync --locked`, up to 3 tries | `homelab-packages` only | none | `.git` |
 | agent | Pi, ticket on stdin | `homelab-tasks` only | the run's | `.git`, `.venv` |
 | check | writes the diff, restores pins, runs the check | none | none | `.git`, `.venv` |
-| review | with `--review-purpose`, after a passing check: Pi with `read,grep,ls`, instructions, ticket and diff on stdin | `homelab-tasks` only | its own, 20 requests | the whole copy |
-| commit | with `--allow`, after a passing check and review: judges the change, makes one commit | none | none | `.venv` |
+| commit | with `--allow`, after a passing check: judges the change, makes one commit | none | none | `.venv` |
 
 Every container is non-root (the working copy's owner, never root), has no capabilities and
 `no-new-privileges`, a read-only root with tmpfs `/tmp` and home, limits on memory, CPU and
 processes, and a wall-clock limit. It mounts only the working copy, and it uses Docker's `none`
 log driver, because the daemon's `json-file` default would keep prompts and code on disk.
 
-The root socket launcher also exposes these five layouts as the `task` profile for root and
-uid 21020 (`homelab-runs`). It selects one work-folder identifier under `/srv/homelab/task-work`,
+The root socket launcher exposes these layouts, and a read-only `review` shape that `runs`
+does not use, as the `task` profile for root and uid 21020 (`homelab-runs`). It selects one work-folder identifier under `/srv/homelab/task-work`,
 uses that folder's non-root uid/gid, and resolves approved `homelab-task:3` to its immutable id.
 Each shape fixes Docker options and the entry command. Bounded arguments and per-shape
 allow-listed environment values supply in-container task data; they never select host paths,
 images, networks, mounts or Docker flags. Agent/review stdin is a passed descriptor, and
-content goes only to the caller's output descriptors. The stopped host runner starts its
-containers directly. The [launcher contract and node probe](operations.md#task-launcher-profile)
+content goes only to the caller's output descriptors. The [launcher contract and node probe](operations.md#task-launcher-profile)
 describe this boundary.
 
 Prepare's only way out is `package-proxy`, a tinyproxy on the internal `homelab-packages` network,
@@ -236,9 +223,8 @@ hosts included. Prepare gives uv 120 seconds per download (`UV_HTTP_TIMEOUT`) an
 `uv sync --locked` up to 3 times, 5 seconds apart, so one slow wheel does not end the run; the third
 failure ends it `prepare_failed`. Prepare runs the repository's build backend, so it can still talk to those hosts.
 
-The host never runs git in a working copy or reads its content before the commit step. Those files
-are attacker-influenced and the script is root: a planted `core.fsmonitor` or hook would run on the
-host. Git runs in the containers, and `.git` stays read-only in the first three steps so hooks,
+`runs` never runs git in a working copy or reads its content before the commit step. Those files
+are attacker-influenced: a planted `core.fsmonitor` or hook would run outside the containers. Git runs in the containers, and `.git` stays read-only in the first three steps so hooks,
 config and the base commit are as they were. The check step keeps its index and new objects in `/tmp`. The diff is
 taken before pins are restored, so it shows an attempt to change them. `.venv` is read-only for
 the agent and the check, and the check ignores in-tree bytecode, so the agent cannot replace
@@ -263,101 +249,33 @@ exhausting its retries, so a run judges the agent by its last stop reason, not i
 The token is issued just before the agent starts, expires a minute after its limit, and is
 deleted when the agent stops, even on a signal; a run also clears whatever a dead run left.
 Docker cannot isolate containers on one bridge from each other without also cutting them off
-from LiteLLM (`enable_icc` works per network), so a lock allows one run at a time. A spent budget
-ends a run as `agent_budget_spent`: Pi reports the proxy's refusal as its last error. The
-record stays in a root-only folder on the encrypted volume. It holds repository content by
+from LiteLLM (`enable_icc` works per network), so tickets run one at a time on the serial
+`tasks` loop. A spent budget ends a run as `agent_budget_spent`: Pi reports the proxy's refusal
+as its last error. The record stays in a private folder on the encrypted volume
+([files](#runs-service)). It holds repository content by
 design, and the token is scrubbed from every file in it.
 
-**The review** sits between a passing check and the commit step, within the same attempt. The
-reviewer is a second Pi in a hardened container like the others, with the whole working copy
-mounted read-only and no `bash`, `edit` or `write`: it cannot change anything or rerun the tests,
-and its only token is for the review purpose with a budget of 20 requests. It judges only whether the
-diff does what the ticket asks, within its allowed paths, without weakening the check, and treats
-the repository, ticket and diff as data. The host passes the diff as bytes and never interprets it;
-each part of the prompt is fenced by a fresh random word so none can forge its own end. The host
-reads only the last assistant reply: it needs `stopReason` `stop` and a last non-empty line that is
-exactly `VERDICT: PASS` or `VERDICT: FIX`, and a Fix needs notes above it (cut to 8 KiB). A Pass goes
-on to the commit step. A Fix gives the notes to the worker in the same working copy for one more
-agent run (with the budget the first run left), check and review; a second Fix ends the run
-`review_rejected`. Anything unclear, a spent budget, a timeout or a non-zero exit ends it
-`review_failed`, and a diff over 256 KiB `review_diff_too_large`: an unreviewed commit never
-happens when a review was asked for. Every container that talks to a model gets a token of its own
-and each is scrubbed from the run folder. **The review is not a security boundary.** It is a model
-reading untrusted text; the commit step's rules on allowed paths and pins stay the only enforcement.
-
-### Task runner
-
-`homelab-task-runner` is the stopped and disabled rollback service on the host. When enabled,
-it starts containers and pushes, one task at a time. It waits while the data volume
-is locked or a run by hand holds the lock, and every 30 seconds when the queue is empty.
-
-```text
-claim ── fresh clone ── homelab-task-run (prepare, agent, check, review, commit) ── push ── finish
-              └───────────── a new attempt, from a new clone ◄───────────────┘
-```
+### Ticket configurations, costs and endings
 
 **Configurations.** Pi worker setups are public text under `configurations/pi/`. A run validates
 its folder before starting containers, records each file's SHA-256 and the SHA-256 of the compact
 JSON encoding of the sorted `(path, sha256)` pairs, the declared Pi version and the inspected
-image ID. The image ID pins all containers in that run. The runner clones this repository's
+image ID. The image ID pins all containers in that run. `runs` clones this repository's
 `origin/main` independently of the stack and task checkouts and archives `configurations/` from
-its fetched commit; that commit is recorded with the run. Manual runs default to `pi/base` in
-the stack checkout and can select another folder with `--configuration`. Explicit purpose and
-limit options override configuration defaults; the review keeps its own restricted tools and route.
-Prompt files are public and their content is never logged by the host scripts.
-An eval-marked queued task uses the selected configuration's purpose instead of the worker
-role's purpose; the host runner passes its set, case and configuration mark to the run.
+its fetched commit; that commit is recorded with the run. Explicit purpose and limit options
+override configuration defaults. Prompt files are public and their content is never logged.
+An eval-marked task uses the selected configuration's purpose instead of the worker's; `runs`
+passes its set, case and configuration mark to the run.
 The run refuses any eval purpose without a valid mark, both before execution and when issuing
 a token. Eval purpose identifiers are lower-case letters/digits plus `.`, `-`, `_`, start with
 a letter/digit, and have 1–96 characters each; the other purpose rule is unchanged.
-The token format, reviewer route, 100-request default and configuration minutes are unchanged.
+The token format, 100-request default and configuration minutes are unchanged.
 
-**The store.** Postgres has no host port, so the runner uses `docker exec homelab-worker-1 python -m
-homelab.tasks.claim` and `homelab.tasks.finish`, as the image-cost timer does. Claiming calls
-Procrastinate's own `fetch_job` in the same transaction as the task's `running`, so a job goes to
-one caller and the two states cannot differ. Finishing moves the job to `succeeded` or `failed`
-with the task. Every `finish` event can be repeated; the runner repeats one until it lands. On
-start the runner removes containers and copies a dead runner left and calls `claim --recover`,
-which marks its attempt `runner_died` and retries its job, so the task is `queued` again.
-
-**Working copies** are under `/srv/homelab/task-work/<task id>/`, owned by the unprivileged system
-user `homelab-task`, who runs the clone. Each attempt clones the slice branch's tip over HTTPS with
-no template, so an attempt inherits nothing from the last. The folder is removed when the task
-ends. `base_commit` is kept as a record and does not choose the start.
-
-**Attempts.** Routes come from `homelab_roles`, role `worker`, and an attempt uses one route from
-start to end. A failed check gets one more run on the same route, in a new clone, with the end of
-the check's output in the ticket. Any other failure, or a second failed check, moves to the next
-route; when they are used up the task ends `escalated` with the last reason. A `cli` route is
-skipped with a logged reason. Each attempt writes an attempts row and a `lead` trace with its
-steps, tokens and seconds. `cost_usd` is what the proxy billed. `homelab-task-run` clears the cost folder at the start of a
-run and reads and removes each model container's file after it ends. A container's cost is the sum
-of its lines, and null if there is no file or any line is null; a partial sum is never a cost. The
-record's `cost_usd` is the worker's total over its runs, null if any is null, and each review has its
-own. An unknown cost stays empty in the traces, and `cache_write` tokens stay in `run.json`.
-
-The runner always asks for a review. Its route is the first usable `litellm` route of role
-`ticket-reviewer` (`claim` returns it as `review_routes`); a task with none ends `escalated`,
-`no_usable_review_route`, before any attempt. A review rejected twice gets the same retry as a failed
-check, in a new clone with the notes in the ticket under their own heading; `review_failed` and
-`review_diff_too_large` go straight to the next route. Each review becomes one `review` trace of role
-`ticket-reviewer`, written in the same transaction as the attempt's close and only when that close
-changed a row, so a repeated event writes nothing twice.
-
-**The phone.** When a task ends `escalated` or `failed`, after `end_task` is recorded, the runner
-pipes one line to `homelab-queue-notice --task`: the task id, its slice, status and reason, with the
-prefix "Task: ". It carries no goal, title, notes or diff. A notice that fails is logged as one line
-and changes nothing.
-
-**The push** happens only here, as root, after the commit step. `git` runs against the copy's `.git`
-from outside the copy, which only git itself has written since the clone, with hooks and global
-config off. The URL and refspec (`<commit>:refs/heads/<branch>`) are given on the command line, and
-the key `/root/.ssh/task-push-<repository name>` through `GIT_SSH_COMMAND`, checking GitHub's host
-keys from `/etc/homelab-task/github_known_hosts`. It never forces. It refuses `main` and the
-default branch, which it asks the remote for, and an unknown default counts as refused. A task on
-such a branch fails before any attempt. No key is ever mounted in a container. A push git rejects
-because the branch moved reruns the task once from the new tip, then ends `escalated`. A missing key
-or any other push failure ends it `escalated` at once, and its `diff.patch` stays in the run folder.
+**Costs.** `cost_usd` is what the proxy billed. A run clears the cost folder at its start and
+reads and removes each model container's file after it ends. A container's cost is the sum of
+its lines, and null if there is no file or any line is null; a partial sum is never a cost. The
+record's `cost_usd` is the worker's total over its runs, null if any is null. An unknown cost
+stays empty in the traces, and `cache_write` tokens stay in `run.json`.
 
 **Endings.** `done` defers each dependent with nothing else unmet. `escalated` means the attempts
 ran and a person is needed; `failed` means the task could not start (a refused repository or
@@ -395,7 +313,7 @@ A planner outside this repository cuts work into ordered tasks and hands them ov
 every other field is required and an unknown field is refused. `position` is a whole number from 1,
 and orders the slice; only `depends_on` gates a task. It lists positions of the same slice, in
 this file or in one submitted earlier for the same repository and branch. `allowed_files` is not
-empty. It and `pinned_paths` are repository paths, under `homelab-task-run`'s rule for a pin.
+empty. It and `pinned_paths` are repository paths, under the rule `runs` applies to a pin.
 `priority` is an integer, higher first, and becomes the job's Procrastinate priority. `severity`
 is free text, for the planner and later stages.
 
@@ -408,7 +326,7 @@ field or position on stderr, never its content.
 
 The queue is `tasks`, and a job carries only the task id. `run_coding_task` is registered so the
 job is valid and raises if run. The `worker` service serves only `local` and `default` and has no
-Docker access; the [task runner](#task-runner) on the host is the consumer. A task waiting for a
+Docker access; the [`runs` service](#runs-service) is the consumer. A task waiting for a
 dependency has a row and no job.
 
 `python -m homelab.jobs.schema`, the worker's start step, applies `src/homelab/tasks/schema.sql`
@@ -418,15 +336,15 @@ starting. The coding-task and run records use five tables:
 | Table | One row per | Holds |
 |---|---|---|
 | `homelab_runs` | application-owned run | request hash, goal, metadata, executor/hash, task link, status, change revision |
-| `homelab_roles` | legacy role | rollback host runner routes; unused by `runs` |
+| `homelab_roles` | legacy role | routes read by no service |
 | `homelab_tasks` | task | the file's fields, status, reason, timestamps |
 | `homelab_task_attempts` | attempt of a task | number, role, route, status, why it ended, run id, check exit code |
 | `homelab_task_traces` | model-using job | task, attempt, role, route, kind, steps, tokens, cost, seconds, result |
 
 A route is `{"kind": "litellm", "purpose": ...}` or `{"kind": "cli", "tool": ..., "model": ...}`.
 Start inserts `worker`, `ticket-reviewer` and `side-job` if they are missing, each with one route
-to `task-worker`, and leaves existing rows alone. Only the rollback host runner reads these
-routes; `runs` selects executors from `config/executors.yaml`. The legacy table is edited
+to `task-worker`, and leaves existing rows alone. No service reads these routes; `runs`
+selects executors from `config/executors.yaml`. The legacy table is edited
 directly; a trigger keeps `updated_at` true. Attempts and traces copy their role and route,
 so history survives an edit. Runs compare in plain SQL:
 
@@ -439,11 +357,10 @@ FROM homelab_task_traces GROUP BY role, route, kind;
 
 ### Runs service
 
-`runs` is the container version of the task runner, in the platform image, running as
+`runs` is the task runner, in the platform image, running as
 `21020:21020`. Its command is `python -m homelab.runs`. It is defined under the Compose
 `runs` profile, with `restart: "no"`; the node's private environment sets `COMPOSE_PROFILES=runs`,
-so ordinary `homelab.service` starts include it. It is the execution service. The old `homelab-task-runner.service` is stopped and disabled, retained only
-as the rollback until its removal. The host's two task scripts and runner unit remain installed.
+so ordinary `homelab.service` starts include it. It is the only execution service.
 
 **Ticket path.** `config/executors.yaml` selects real ticket workers; eval marks select an exact entry.
 Its `ticket` row matches the `slice` row at every level; the order per level is in that file
@@ -460,8 +377,7 @@ A failed check gets one retry from a fresh clone with its output as feedback, th
 other execution failures escalate without trying the next entry. The existing one rerun after
 a rejected push remains. There is no review step, review purpose, reviewer route or review
 feedback in this service. The client reviews the slice before merge. `homelab_roles` is never
-read by `runs`; it and the installed host runner remain for rollback. No schema migration is
-needed. Pi ticket entries run their named configuration. Eval tickets use the supplied executor
+read by `runs`. No schema migration is needed. Pi ticket entries run their named configuration. Eval tickets use the supplied executor
 and the same pipeline, delivering only to `eval/` branches after the normal private-content check.
 
 Private ticket files live under `/srv/homelab/runs/<run id>/`, owned by uid 21020, mode 0700:
@@ -560,7 +476,7 @@ scheduling and message deduplication remain in force even after copy removal.
 At startup, launcher recovery removes this caller's task, CLI, bundle and usage containers
 before database recovery. Each interrupted attempt ends `failed: interrupted`; the run queues
 once. A second interruption fails it permanently and cancels queued descendants. The lifetime
-runner locks and watchdog remain in force while workers stop. No new uid, network, host bind,
+runner lock and watchdog remain in force while workers stop. No new uid, network, host bind,
 Docker socket access or login access for `runs` is added.
 
 For tickets, the queue/store, one retry with check output, check, commit, costs and
@@ -607,30 +523,22 @@ The `runs` journal contains ids and fixed reasons only. Failure notices use the 
 `Task: <id> <slice> <status> <reason>` text, sent directly to the existing allowlisted chats.
 Notice failures do not change task status; no host/root helper is called.
 
-`runs` holds Postgres session advisory lock `(157442, 1)` for its lifetime; legacy claim and
-recovery commands take the same lock for their process. Before taking the lock, again after
-acquiring it, and before each queue turn, `runs` reads the host service's `cgroup.events` from
-a read-only bind of `/sys/fs/cgroup/system.slice`. A populated
-`homelab-task-runner.service` refuses startup with `legacy_runner_active`; unreadable/missing
-host state fails closed. The parent bind observes service recreation, unlike a file bind.
-If the old service starts later its claims cannot acquire the database lock. A session
-watchdog stops live containers on database connection loss; startup cleans up the caller's
-recorded launcher containers before recovering queue claims. Neither runner may bypass this
-check by unsetting or replacing the cgroup mount.
+`runs` holds Postgres session advisory lock `(157442, 1)` for its lifetime; the claim and
+recovery commands take the same lock for their process, and a second `runs` refuses startup
+with `runner_active`. A session watchdog stops live containers on database connection loss;
+startup cleans up the caller's recorded launcher containers before recovering queue claims.
 
 The service mounts these paths, with `create_host_path: false` throughout:
 
 | Host path | Container path | Access / preparation |
 |---|---|---|
 | `/run/homelab-launcher.sock` | same | Socket; supplementary group from `HOMELAB_LAUNCH_GID` |
-| `/sys/fs/cgroup/system.slice` | `/run/host-services` | Read-only service state; no systemd API |
-| `/run/lock` | `/run/host-locks` | Read-only parent of the unchanged manual-run flock |
 | `/etc/homelab/runs` | `/run/secrets` | Read-only per-service credential copies |
 | `/srv/homelab/task-work` | same | Read-only, root-controlled parent, task-owned children |
 | `/srv/homelab/runs` | same | New private state, uid 21020, 0700 |
 | `${HOMELAB_TASK_TOKENS_PATH:-/srv/homelab/task-tokens}` | `/srv/homelab/task-tokens` | Token files; switch preparation below |
 | `${HOMELAB_TASK_COSTS_PATH:-/srv/homelab/task-costs}` | `/srv/homelab/task-costs` | Cost files; switch preparation below |
-| `${HOMELAB_TASK_RUNS_PATH:-/srv/homelab/task-runs}/eval-diffs` | `/srv/homelab/runs/eval-diffs` | Legacy mount, unused by active runner/API; retained for rollback |
+| `${HOMELAB_TASK_RUNS_PATH:-/srv/homelab/task-runs}/eval-diffs` | `/srv/homelab/runs/eval-diffs` | Legacy mount, unused by `runs` and the API |
 
 The orchestrator creates `/etc/homelab/runs` as uid/gid 21020, mode 0700. Every file below
 is owned by uid/gid 21020, mode 0400; never commit their values or bake them into an image.
@@ -665,8 +573,8 @@ The database login comes from the same `HOMELAB_DB_PASSWORD` interpolation as th
    runner and sessions containers with their existing deployment commands so their file
    binds see the new socket inode.
 3. Create the private state directory and per-service files listed above. Record the launcher
-   group gid in the private `.env`. Do not change token, cost or eval-export permissions
-   while the old runner is active; they are switch prerequisites.
+   group gid in the private `.env`. Set the token, cost and eval-export permissions listed
+   under the switch prerequisites below.
 4. With the checkout updated, run `sudo systemctl restart homelab.service`. Verify that
    `runs` has no running container.
    Validate Compose with the profile off and on. Build the optional service explicitly:
@@ -681,18 +589,11 @@ The database login comes from the same `HOMELAB_DB_PASSWORD` interpolation as th
    The ownership probe
    creates and removes only its random scratch folder, clones the public platform `main`
    through the fixed shape and makes no model call or push.
-6. With `systemctl is-active homelab-task-runner.service` reporting `active`, run
-   `sudo docker compose --profile runs run --rm --no-deps runs`. Require exit 2 and
-   `runner refused reason=legacy_runner_active`, with no recovery or claim. Verify again
-   that no `runs` container is running. Leave the old runner enabled and active.
 
 **Switch prerequisites:** token and cost directories need owner 21020, group 10001,
 mode 0750 and 0770 respectively. Final diff exports need owner 21020, group 10001,
-mode 0750 (files 0640). The lock is root:10001, mode 0640. `runs` holds an exclusive
-flock through its read-only bind; a missing or unreadable lock fails closed. The tmpfiles
-rule below recreates it at boot without truncating or replacing an existing lock inode.
-These prerequisites were checked as part of the completed switch. The steps remain useful when
-reconstructing the node or preparing a future rollback; the live profile and role settings are on.
+mode 0750 (files 0640). These prerequisites were checked as part of the completed switch. The
+steps remain useful when reconstructing the node; the live profile and role settings are on.
 
 ### Runs rehearsal on the node
 
@@ -704,10 +605,10 @@ The key file contains the raw client key and must already be root-only with `run
 `runs:read`, `runs:eval` and the repository policy described above. The script reads that
 file; neither commands nor output contain the key, goals, finals or session IDs.
 
-Meet the existing switch prerequisites above first, including the shared-directory modes
-and the live flock inode. No secret refresh or host-file installation is part of this
-rehearsal. In a root Bash shell run these commands. The roles are command-line overrides
-only; neither `HOMELAB_RUN_ROLES` nor `COMPOSE_PROFILES` is written to `.env`.
+Meet the existing switch prerequisites above first, including the shared-directory modes,
+and [enable `runs` and its roles](#enable-runs-and-its-roles). No secret refresh or host-file
+installation is part of this rehearsal. In a root Bash shell run these commands; the
+rehearsal uses the running `runs` service.
 
 ```bash
 sudo -i
@@ -724,27 +625,10 @@ export HOMELAB_REHEARSAL_POSTGRES_CONTAINER="$(docker compose ps --format '{{.Na
 export HOMELAB_REHEARSAL_DATABASE=homelab
 export HOMELAB_REHEARSAL_DATABASE_USER=homelab
 
-restore_runner() {
-    rehearsal_status=$?
-    trap - EXIT
-    # Stop and verify runs before allowing the host runner to start.
-    COMPOSE_PROFILES= docker compose --profile runs stop runs
-    test -z "$(COMPOSE_PROFILES= docker compose --profile runs ps --status running -q runs)"
-    HOMELAB_RUN_ROLES= COMPOSE_PROFILES= docker compose up -d --wait --wait-timeout 120 --no-deps --force-recreate api
-    systemctl start homelab-task-runner.service
-    test -z "$(COMPOSE_PROFILES= docker compose --profile runs ps --status running -q runs)"
-    systemctl is-active --quiet homelab-task-runner.service
-    unset HOMELAB_REHEARSAL_KEY_FILE HOMELAB_REHEARSAL_RUNS_CONTAINER
-    exit "$rehearsal_status"
-}
-trap restore_runner EXIT
-systemctl stop homelab-task-runner.service
-if systemctl is-active --quiet homelab-task-runner.service; then exit 1; fi
-HOMELAB_RUN_ROLES=slice,cut,review COMPOSE_PROFILES= docker compose --profile runs up -d --build --wait --wait-timeout 120 --no-deps --force-recreate api runs
-export HOMELAB_REHEARSAL_RUNS_CONTAINER="$(docker compose --profile runs ps --format '{{.Name}}' runs)"
+docker compose up -d --wait --wait-timeout 120 runs
+export HOMELAB_REHEARSAL_RUNS_CONTAINER="$(docker compose ps --format '{{.Name}}' runs)"
 python3 tests/runs_rehearsal.py
-# The EXIT trap restores the API without roles, stops runs and starts the old runner,
-# on both success and failure. Keep this exit when using an interactive root shell.
+unset HOMELAB_REHEARSAL_KEY_FILE HOMELAB_REHEARSAL_RUNS_CONTAINER
 exit
 ```
 
@@ -765,129 +649,31 @@ only containers mounted on those exact random work IDs, waits for the service to
 and checks that no associated folder or container remains. It attempts every created
 branch deletion even when another cleanup step fails. Ticket work copies are removed by
 the existing task path; eval records retain the existing task retention.
-Any cleanup failure prints `FAIL:` and returns nonzero. Investigate it before a permanent
-switch; the restore commands still leave roles disabled and the old runner active. The
-script never changes enablement policy. If restoration itself fails, keep the old runner
-stopped until `runs` is confirmed stopped; repeat the restoration commands manually.
+Any cleanup failure prints `FAIL:` and returns nonzero; investigate it before accepting the
+rehearsal. The script never changes enablement policy.
 
-### Switch to runs
+### Enable runs and its roles
 
-The switch is done: `runs` and the roles are enabled, the old runner is stopped and disabled,
-and Factory sends all slice work through the run API. The steps below remain the procedure for
-restoring that configuration on a rebuilt node (steps 4 and 5) and for rolling back (step 8).
-Run them as root, in order; stop on any failed check and resolve it before continuing, and keep
-submissions idle throughout.
+`runs` and the roles are enabled on the node, and Factory sends all slice work through the run
+API. On a rebuilt node, restore that configuration as root, with submissions idle. Back up the
+private environment file and append the two settings; require neither already exists. Restart
+the platform and check the service and the API's actual role parser (the API has no HTTP
+role-list endpoint):
 
-1. Check that no Factory turn or fence run is running, then record Factory's current release
-   and check that its image is available for rollback:
+```bash
+cd /srv/homelab/homelab-v2
+! grep -Eq '^[[:space:]]*(export[[:space:]]+)?(COMPOSE_PROFILES|HOMELAB_RUN_ROLES)=' .env
+test ! -e .env.before-runs-switch
+cp -p .env .env.before-runs-switch
+printf '\nCOMPOSE_PROFILES=runs\nHOMELAB_RUN_ROLES=slice,cut,review\n' >> .env
+systemctl restart homelab.service
+docker compose up -d --wait --wait-timeout 120 runs
+test "$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' "$(docker compose ps -q runs)")" = 'running healthy'
+docker compose exec -T api python -c 'from homelab.tasks.runs import enabled_roles; assert set(enabled_roles()) == {"slice", "cut", "review"}; print("API roles: slice, cut, review")'
+```
 
-   ```bash
-   test -z "$(docker ps -q --filter name=^/factory-session-turn-)"
-   test -z "$(docker ps -q --filter name=^/homelab-fence-run-)"
-   python3 -c 'import json; print(json.load(open("/var/lib/homelab-deployer/factory.json"))["current"])' > /root/factory-before-runs-switch
-   grep -Eqx '[0-9a-f]{40}' /root/factory-before-runs-switch
-   docker image inspect "homelab-deployer-factory:$(cat /root/factory-before-runs-switch)" > /dev/null
-   ```
-
-2. Run [the rehearsal](#runs-rehearsal-on-the-node) unchanged. Require all eight checks,
-   including cleanup, to print PASS; its trap restores the old runner.
-3. In a root Bash shell, stop and disable the old runner. Require an absent or unpopulated
-   cgroup and no running task containers:
-
-   ```bash
-   cd /srv/homelab/homelab-v2
-   systemctl stop homelab-task-runner.service
-   systemctl disable homelab-task-runner.service
-   ! systemctl is-active --quiet homelab-task-runner.service
-   ! systemctl is-enabled --quiet homelab-task-runner.service
-   cg=/sys/fs/cgroup/system.slice/homelab-task-runner.service/cgroup.events
-   test ! -e "$cg" || grep -qx 'populated 0' "$cg"
-   test -z "$(docker ps -q --filter name=homelab-task-)"
-   ```
-
-4. Review the installed-file diff, then install and apply the boot rule. A diff exit of 1
-   means differences; inspect them before continuing. Check the existing lock's inode and
-   permissions remain correct:
-
-   ```bash
-   if test -e /etc/tmpfiles.d/homelab-task-run.conf; then
-       diff -u /etc/tmpfiles.d/homelab-task-run.conf node/etc/tmpfiles.d/homelab-task-run.conf || test "$?" -eq 1
-   else
-       diff -u /dev/null node/etc/tmpfiles.d/homelab-task-run.conf || test "$?" -eq 1
-   fi
-   lock_inode=$(stat -c '%i' /run/lock/homelab-task-run.lock)
-   install -d -m 0755 -o root -g root /etc/tmpfiles.d
-   install -m 0644 -o root -g root node/etc/tmpfiles.d/homelab-task-run.conf /etc/tmpfiles.d/homelab-task-run.conf
-   systemd-tmpfiles --create /etc/tmpfiles.d/homelab-task-run.conf
-   test "$(stat -c '%i' /run/lock/homelab-task-run.lock)" = "$lock_inode"
-   test "$(stat -c '%u:%g %a' /run/lock/homelab-task-run.lock)" = '0:10001 640'
-   unset lock_inode
-   ```
-
-5. Back up the private environment file and append the two settings. Require neither setting
-   already exists, so rollback removes only these lines. Restart the platform and check the
-   service and the API's actual role parser (the API has no HTTP role-list endpoint):
-
-   ```bash
-   cd /srv/homelab/homelab-v2
-   ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?(COMPOSE_PROFILES|HOMELAB_RUN_ROLES)=' .env
-   test ! -e .env.before-runs-switch
-   cp -p .env .env.before-runs-switch
-   printf '\nCOMPOSE_PROFILES=runs\nHOMELAB_RUN_ROLES=slice,cut,review\n' >> .env
-   systemctl restart homelab.service
-   docker compose up -d --wait --wait-timeout 120 runs
-   test "$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' "$(docker compose ps -q runs)")" = 'running healthy'
-   docker compose exec -T api python -c 'from homelab.tasks.runs import enabled_roles; assert set(enabled_roles()) == {"slice", "cut", "review"}; print("API roles: slice, cut, review")'
-   ```
-
-6. Install Factory's new image through its deployer using Factory's documented command.
-   Check the deployer reports the intended image running and healthy.
-7. Record the gate start before Factory starts either delivery:
-
-   ```bash
-   date -u +%FT%TZ > /root/runs-switch-gate-start
-   ```
-
-   Have Factory deliver one whole-slice slice and one ticket slice through the platform,
-   then inspect the runs created since the gate started:
-
-   ```bash
-   cd /srv/homelab/homelab-v2
-   docker compose exec -T postgres psql -U homelab -d homelab -At -c "SELECT id, request->>'role', status, coalesce(status_reason, ''), cardinality(commits) FROM homelab_runs WHERE created_at >= '$(cat /root/runs-switch-gate-start)' ORDER BY created_at"
-   ```
-
-   Require every row to be `done` with an empty reason. The whole-slice slice must have a
-   `slice` row with one or more commits; the ticket slice must have a `cut` row and `ticket`
-   rows. A ticket run records zero commits even when it pushes, so do not require commits in
-   those rows. Check that Factory merged both slices' PRs. Investigate any failure before
-   accepting the switch.
-8. If rollback is needed, keep submissions idle and let active work finish. In a root Bash
-   shell remove the two exact lines and restart the platform, stop `runs`, then restore the
-   old runner. Then restore Factory with the terminal command below:
-
-   ```bash
-   cd /srv/homelab/homelab-v2
-   sed -i '/^COMPOSE_PROFILES=runs$/d; /^HOMELAB_RUN_ROLES=slice,cut,review$/d' .env
-   ! grep -Eq '^(COMPOSE_PROFILES|HOMELAB_RUN_ROLES)=' .env
-   systemctl restart homelab.service
-   COMPOSE_PROFILES= docker compose --profile runs stop runs
-   test -z "$(COMPOSE_PROFILES= docker compose --profile runs ps --status running -q runs)"
-   systemctl enable --now homelab-task-runner.service
-   systemctl is-enabled --quiet homelab-task-runner.service
-   systemctl is-active --quiet homelab-task-runner.service
-   ```
-
-   In a root terminal (connect with `ssh -t`; the deployer requires a terminal), roll back
-   Factory and check that its current release matches the recorded release. The deployer
-   prints one JSON result and exits nonzero on failure:
-
-   ```bash
-   homelab-deployer rollback factory
-   test "$(python3 -c 'import json; print(json.load(open("/var/lib/homelab-deployer/factory.json"))["current"])')" = "$(cat /root/factory-before-runs-switch)"
-   ```
-
-   The switch prerequisite ownership and modes may stay: the old runner runs as root. Preserve
-   the backup and run records. Do not start both runners together.
+Then have Factory deliver one whole-slice slice and one ticket slice through the platform, and
+check that every run they created is `done` with an empty reason.
 
 The private clone probe needs an existing private repository/branch covered by the platform
 App and a fresh installation token restricted to that repository. Supply the token in a
@@ -918,11 +704,10 @@ bound socket; a retained dead inode becomes `unhealthy` rather than appearing re
 health does not restart it automatically. Restart Factory's runner and sessions containers
 for the same reason. A failed socket probe prevents work; it does not grant a fallback path.
 
-Rollback: stop/remove any optional `runs` container before starting the old runner. Leave the
-profile disabled, restore the previously installed launcher/metadata/unit after visible diffs,
+Launcher rollback: restore the previously installed launcher/metadata/unit after visible diffs,
 validate the unit, run `systemctl daemon-reload`, stop the launcher service and restart its socket, then
-restart the Factory socket clients. No task data or secrets need deletion. The shared-directory ownership used by the switch may remain when re-enabling the root host runner. Preserve private new run
-records and existing API exports. Never recover the queue with two active runners.
+restart `runs` and the Factory socket clients. No task data or secrets need deletion. Preserve
+private run records and existing API exports. There is no second execution path to fall back to.
 
 ### Eval tasks
 
@@ -948,8 +733,8 @@ another role is refused. Branch can be omitted for a check. The copy and tempora
 files are removed after completion; result metadata stays in the existing run record.
 
 `POST /v1/tasks/eval` and `GET /v1/tasks/eval/{id}` are removed (404), as are `eval_kept`,
-`diff_base64` and active eval export handling. Old exports/mounts and the disabled host runner
-remain installed for later removal; do not use the old runner for the new contract.
+`diff_base64` and active eval export handling. Old exports and their mount remain installed,
+unused.
 No migration or host installation is needed. After review and merge, **Restart the platform
 on the merged commit**, then the client completes one eval slice and one check on a public
 repository. See [deployment steps](run-api.md#node-steps-after-merge-and-owner-approval).
@@ -963,149 +748,32 @@ grading); Factory grades using the separate check result. Bare `homelab eval` is
 
 ## Coding tasks in a container
 
-The installed host scripts in this section are the stopped rollback path. Active ticket runs
-use the [runs service](#runs-service), which selects its worker from the executor table and
-has no per-ticket review. The host scripts below retain their optional review unchanged.
+Ticket attempts run in the launcher's `task` shapes; see [Coding tasks](#coding-tasks) for the
+boundary and [Runs service](#runs-service) for the private run files.
 
-`homelab-task-run` gives one ticket to the Pi agent and judges the result, one run at a time. By
-hand nothing is committed or pushed. See [Coding tasks](#coding-tasks) for the
-boundary; [the task runner](#task-runner) drives the same script for queued tasks.
-
-```bash
-sudo homelab-task-run --working-copy <path> --ticket <file> \
-  --check '.venv/bin/python -m pytest -q' --pin tests --pin pyproject.toml \
-  [--purpose task-worker] [--time-limit 30] [--max-requests 100]
-```
-
-The working copy is a clean uv project on Python 3.13 with a `uv.lock`, a real `.git` directory
-(not a worktree), an unprivileged owner, and no secrets: the model reads what the agent reads.
-The containers run as that owner, so changes stay in that account's ownership. HEAD is the base
-commit. `--pin` is repeatable. A pinned path must exist in the base commit and returns to it before
-the check, a directory exactly, so added files go too. Pin everything that decides the verdict,
-including `conftest.py` and the test configuration in `pyproject.toml`, or the agent can change it.
-`--time-limit` is minutes per container, 30 by default. `--max-requests` is the run's model request
-budget. Dependencies cannot change after prepare: the agent has no package index, and `.venv` is
-read-only. `uv run` needs no sync there. Prepare needs the stack's `package-proxy`. It retries `uv sync --locked`
-up to 3 times, 5 seconds apart, with a 120-second download timeout; after the third failure the run
-ends `prepare_failed`.
-
-`--allow <path>`, repeatable, with `--author-name` and `--author-email`, adds the commit step after
-a passing check. The agent must leave the message in `.task-commit-message`.
-
-`--review-purpose <purpose>` puts a review between a passing check and the commit step; it is
-refused without `--allow`, since a review only guards a commit, and without it no review runs. A
-second agent, with the model of that purpose and only `read`, `grep` and `ls` tools, reads the
-ticket, the allowed and pinned paths, the check command and the diff, and the repository with the
-working copy mounted read-only. It ends its reply with `VERDICT: PASS` or `VERDICT: FIX`, and a Fix
-carries short notes above that line. On a Pass the run goes on to the commit step. On a Fix the
-notes go to the worker in the same run and working copy: one more agent run, check and review.
-A second Fix ends the run `review_rejected`. Any reply that is not a clean verdict, a timeout,
-a spent budget or a non-zero exit ends it `review_failed`, and a diff over 256 KiB ends it
-`review_diff_too_large`; in all of these nothing is committed. The reviewer has its own token, for
-the review purpose only and 20 requests; the fix round's agent gets the request budget minus the
-steps already used, and with none left the run ends `agent_budget_spent`. **A review is not a
-security boundary.** The model reads untrusted text and can be wrong or talked round; only the
-commit step's rules on allowed paths and pins enforce anything.
-
-Each run leaves `/srv/homelab/task-runs/<run id>/`, root-only. A run's working copy keeps the
-agent's changes, with the pins restored, so use a fresh copy for the next run.
-
-| File | Holds |
-|---|---|
-| `run.json` | Base commit, purpose, pins, Pi turns as `steps`, `tokens` (`fresh`, `output`, `cached`, `cache_write`, as Pi reports them, including available compaction usage; both sum the worker's runs), `compactions` (starts), `retries` (automatic retry starts and summarization retry attempts), `end_event` (the last Pi end event and its retry or abort flag), `last_stop` (the last assistant stop reason), seconds, `check_exit_code`, `check_log` (the last check's log), `ended` (`model_error` for an assistant error); with a review also `reviews` (per review: `result` `pass`, `fix` or `failed`, `steps`, `tokens`, `seconds`) and `review_notes` (the last Fix's) |
-| `diff.patch` | Everything changed from the base commit except `.venv`, before pins were restored |
-| `check.log` | Output of the check |
-| `events.jsonl`, `agent.log` | Pi's JSON event log and its stderr |
-| `prepare.log` | Dependency installation |
-| `commit.log` | Why the commit step refused, if it did, naming the path |
-| `review.jsonl`, `review.log` | The reviewer's events and stderr |
-| `*-2.*` | A fix round's own `events`, `agent`, `diff`, `check` and `review` files; the first round's names stay |
-
-`ended` is `check_passed`, `check_failed`, `check_setup_failed`, `check_timeout`, `agent_failed`,
-`agent_budget_spent`, `agent_timeout`, `prepare_failed` or `prepare_timeout`, or `<step>_output_limit`
-after 256 MiB of output. With `--allow` a passing check goes on to `committed`, `commit_failed`,
-`commit_timeout` or `commit_refused_<reason>`, where the reason is `outside_allowed`, `pinned`,
-`guarded`, `submodule`, `no_message` or `no_change`. With `--review-purpose` a passing check can
-instead end `review_rejected`, `review_failed` or `review_diff_too_large`, as above, and a fix
-round ends as its steps do (`agent_*`, `check_*`). `interrupted` means the script was stopped.
-The command prints the same record and exits `0` only for `check_passed` and `committed`, `1` for
-any other finished run and `2` for a refused input, such as
-another active run or a locked volume. An agent that failed or timed out still gets a diff; its
-check result is kept but `ended` names the agent.
+`ended` in a ticket's `run.json` is `check_passed`, `check_failed`, `check_setup_failed`,
+`check_timeout`, `agent_failed`, `agent_budget_spent`, `agent_timeout`, `prepare_failed` or
+`prepare_timeout`, or `<step>_output_limit` after 256 MiB of output. A passing check goes on to
+`committed`, `commit_failed`, `commit_timeout` or `commit_refused_<reason>`, where the reason is
+`outside_allowed`, `pinned`, `guarded`, `submodule`, `no_message` or `no_change`. `interrupted`
+means the run was stopped. An agent that failed or timed out still gets a diff; its check result
+is kept but `ended` names the agent.
 
 A run needs the data volume, Docker, the stack and the image. Update the image deliberately:
 change the Dockerfile, install it as in [Rebuilding the node](operations.md#rebuilding-the-node) and run
-`sudo docker build -t homelab-task:3 /opt/homelab-task`. The build needs Internet access and fails
-if the pinned base has Node below 22.19. Tokens live in `/srv/homelab/task-tokens`, `root:10001`
-`0750`, and are hashes; `sudo rm` of a file there revokes a token at once. LiteLLM appends what
-each request cost to `/srv/homelab/task-costs/<token hash>` (`root:10001`, `0770`, cleared at the
-start of every run); the run reads and removes each file and reports `cost_usd` in its record, null
-when any part is unknown. Nothing but the numbers is in those files.
-
-### The legacy host task runner (rollback)
-
-`homelab-task-runner.service` is stopped and disabled. It remains installed for rollback. Do not start it while `runs` is
-active. If restored for rollback, it consumes the queue; see [Task runner](#task-runner).
-It follows the data volume and the stack. A stopped runner's task returns to the queue at its
-next start and runs again from a new clone.
-Its journal holds task ids, attempt endings and reasons, never task content. When a task ends
-`escalated` or `failed` it sends one phone notice, "Task: <id> <slice> <status> <reason>", through
-`homelab-queue-notice --task`; if that fails, the journal says `notice failed` and the queue goes on.
-Attempt and review traces carry `cost_usd`, the amount LiteLLM billed, empty when it could not be
-measured in full.
-
-Every run it makes asks for a review, by the first usable `litellm` route of the `ticket-reviewer`
-role in `homelab_roles`; a task with none ends `escalated`, `no_usable_review_route`, before any
-attempt. A `review_rejected` attempt gets one more try on the same route from a fresh clone, with
-the reviewer's notes in the ticket; `review_failed` and `review_diff_too_large` go to the next route.
-Each review is a `review` trace of role `ticket-reviewer`.
-The seeded reviewer route uses `task-worker`. The `task-reviewer` purpose uses the same model
-with reasoning disabled; selecting it for the reviewer is an operator update to `homelab_roles`.
-
-The worker also accepts `{"kind":"cli","tool":"codex","model":"<model>","effort":"high"}`.
-The model and effort come from the role table; supported effort values are `none`, `minimal`,
-`low`, `medium`, `high` and `xhigh`. Unsupported tools or malformed routes are skipped. A CLI
-route is always refused for the reviewer. The seeded worker route stays on LiteLLM: selecting
-CLI execution is an operator update of `homelab_roles`, not a deployment default.
-
-A CLI route replaces only the worker turn, through the installed `homelab-fence run --tool codex`.
-Prepare, the done check, LiteLLM ticket review, the commit, push and retry rules stay the same.
-The CLI gets the same ticket text, including earlier check or review feedback; a review Fix
-runs another CLI turn with the notes against the current task tree. Each CLI turn has a fixed
-20-minute timeout, independent of `--time-limit`. A timeout ends the attempt as `cli_timeout`,
-a nonzero exit or a failed CLI invocation as `cli_failed`; both advance to the next route
-without a retry on that route. A failed check still retries once from a fresh clone.
-
-The CLI sees a plain copy at `/srv/factory/work/ticket-<task id>-<attempt>`, with no `.git`
-anywhere in it and no prepared `.venv`. Its run folder is the same name under
-`/srv/factory/runs`. Both folders are `21000:21000`, mode `0700`; the platform fence
-owns the sealed container, tool login and allow-list proxy. The runner passes only those two
-host folders, the configured model and effort, and the ticket. It passes no gateway token,
-key or inherited credentials. It discards CLI stdout and stderr.
-
-After a successful turn, only regular files within `allowed_files` return to the task copy.
-Pins never return, even when also allowed. Neither source nor destination links are followed;
-Git metadata and `.venv` never return. Other file changes (including deletions) are ignored,
-with only their count in the journal and `run.json`'s `cli_ignored_changes`. Returning bytes
-creates new regular files owned by the task user; executable bits are preserved. The plain
-copy and CLI run folder are removed after each turn, including failure or timeout.
-**Include `.task-commit-message` in a CLI ticket's `allowed_files`** if it is to commit: this
-metadata follows the same import rule, and the existing commit step still requires it and
-excludes it from the commit. A missing message ends `commit_refused_no_message`.
-CLI worker steps and tokens stay zero and `cost_usd` is absent: subscription usage was not
-measured. Review usage and cost remain separate and measured through LiteLLM.
+`sudo docker build -t homelab-task:3 /opt/homelab-task`, then approve its id as in
+[the launcher's task profile](operations.md#task-launcher-profile). The build needs Internet
+access and fails if the pinned base has Node below 22.19. Tokens live in
+`/srv/homelab/task-tokens` and are hashes; `sudo rm` of a file there revokes a token at once.
+LiteLLM appends what each request cost to `/srv/homelab/task-costs/<token hash>`, cleared at the
+start of every run; the run reads and removes each file and reports `cost_usd` in its record,
+null when any part is unknown. Nothing but the numbers is in those files.
 
 ```bash
-sudo systemctl status homelab-task-runner.service
-sudo journalctl -u homelab-task-runner.service -n 50
+sudo docker compose -f /srv/homelab/homelab-v2/compose.yaml logs --tail 50 runs
 sudo docker exec homelab-postgres-1 psql -U homelab -d homelab -c \
   "SELECT id, slice, position, status, reason FROM homelab_tasks ORDER BY id DESC LIMIT 20"
 ```
-
-Each repository it pushes to needs a deploy key with write access at
-`/root/.ssh/task-push-<repository name>`, `root:root` `0600`, and each task a branch that exists
-and is not the default. Without the key a task runs through its commit and ends `escalated`,
-`push_key_missing`. The commit author is set in the unit; change it with a drop-in.
 
 A slice stops at its first `escalated` or `failed` task. To go on, fix the cause, then requeue that
 task and any other task of the slice that lost its job, one id at a time:
@@ -1124,32 +792,13 @@ Dependents need neither: they are released as their dependencies finish.
 asked for, and what it refused. To allow another host, add a line to
 `node/opt/homelab-package-proxy/package-hosts`.
 
-For eval catalogue routing updates, install both task scripts together and rebuild the gateway
-from the merged checkout. Wait for the task runner to be idle, then run on the node:
-
-```bash
-cd /srv/homelab/homelab-v2
-git pull --ff-only
-sudo diff -u /usr/local/sbin/homelab-task-run node/usr/local/sbin/homelab-task-run
-sudo diff -u /usr/local/sbin/homelab-task-runner node/usr/local/sbin/homelab-task-runner
-# Review both diffs (diff exits 1 when files differ) before copying.
-sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-task-run /usr/local/sbin/homelab-task-run
-sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-task-runner /usr/local/sbin/homelab-task-runner
-sudo systemctl restart homelab.service
-sudo systemctl restart homelab-task-runner.service
-```
-
 The gateway configuration and hooks are mounted from the checkout; no host copy or unit change
-is needed. These script-install steps apply only to the stopped rollback runner. For an active
-Pi eval use `/v1/runs` with `executor: {configuration: "pi/eval-deepseek-v4.1-flash"}` on an
-`eval/` branch; confirm delivery and `cost_usd`, and check its private
-`run.json` purpose and configuration hash. With an existing client key, request
-`eval/deepseek/deepseek-v4.1-flash` and confirm 403. Run a normal `task-worker` task and `chat`
-request as regression checks. Use existing private credentials without printing or changing them.
-To roll back, restore both scripts and gateway config/hooks from the preceding commit, review
-the diffs, reinstall both scripts and restart the same two services; no stored data changes.
+is needed. For a Pi eval use `/v1/runs` with
+`executor: {configuration: "pi/eval-deepseek-v4.1-flash"}` on an `eval/` branch; confirm
+delivery and `cost_usd`, and check its private `run.json` purpose and configuration hash. With
+an existing client key, request `eval/deepseek/deepseek-v4.1-flash` and confirm 403. Use
+existing private credentials without printing or changing them.
 
-The installed task scripts use configurations from merged `origin/main` for queued runs; no
-configuration installation is needed. After changing either script, compare it with the installed
-file before installing it using the commands below. After a configuration change, run a task with
-`base` and check its `run.json` for the configuration hash and source commit.
+`runs` uses configurations from merged `origin/main`; no configuration installation is needed.
+After a configuration change, run a ticket with `base` and check its `run.json` for the
+configuration hash and source commit.

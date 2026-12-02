@@ -1,7 +1,7 @@
-"""Record what the host runner did: `python -m homelab.tasks.finish`, one JSON event on stdin.
+"""Record what `runs` did; also `python -m homelab.tasks.finish`, one JSON event on stdin.
 
-Every event can be sent twice: the runner repeats one when `docker exec` fails, and the first may
-have landed. A refused event exits 1 and names a field, never its content.
+Every event can be sent twice: the runner repeats one when the store does not answer, and the
+first may have landed. A refused event exits 1 and names a field, never its content.
 """
 
 from __future__ import annotations

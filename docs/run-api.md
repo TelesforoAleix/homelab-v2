@@ -98,7 +98,7 @@ and `strong`, each an ordered, nonempty list. An entry is either `{configuration
 `{harness: codex|claude, model: ..., effort: ...}`; Codex requires effort. Unknown fields,
 missing rows, mixed kinds and unavailable Pi folders fail API startup. The first entry is
 recorded at submission; dispatch records the executor that actually runs and its hash.
-`runs` does not read `homelab_roles`; that table remains for the stopped rollback host runner.
+`runs` does not read `homelab_roles`; no service reads that table.
 
 Pi hashes use the existing configuration manifest: SHA-256 of compact JSON encoding of sorted
 `[relative path, file SHA-256]` pairs, covering all regular UTF-8 files. CLI hashes cover canonical
@@ -249,8 +249,8 @@ left intact; the API and active runner no longer use those exports.
 
 **Restart the platform on the merged commit.** In `/srv/homelab/homelab-v2`, pull by hand with
 `git pull --ff-only`, then `sudo systemctl restart homelab.service` to build the images.
-No host-file, configuration, credential or schema change is needed. Old mounts and the stopped
-rollback runner remain installed. The client, after merge, completes one eval slice run and
+No host-file, configuration, credential or schema change is needed. The old export mount
+remains installed, unused. The client, after merge, completes one eval slice run and
 one check run on a public repository; confirm delivered commits and the check exit/tail.
 Do not log authorization headers, goals, tokens or file contents. CI and owner review precede
 merge because the run contract and push rules changed. For rollback, restore the preceding

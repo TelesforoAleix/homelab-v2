@@ -18,8 +18,9 @@ logger = logging.getLogger("homelab-runs")
 
 
 class Service:
-    def __init__(self, database, root: Path, legacy_inactive):
-        self.database, self.root, self.legacy_inactive = database, root, legacy_inactive
+    def __init__(self, database, root: Path, _ignored=None):
+        # The third argument is accepted and ignored until every caller stops passing it.
+        self.database, self.root = database, root
         self.stop = threading.Event()
         self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="whole-run")
         self.thread = None
@@ -40,7 +41,6 @@ class Service:
         next_sweep = 0
         try:
             while not self.stop.is_set():
-                self.legacy_inactive()
                 full_sweep = time.monotonic() >= next_sweep
                 with self.database() as connection:
                     store.sweep(connection, failed_only=not full_sweep)

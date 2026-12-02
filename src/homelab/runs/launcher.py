@@ -78,7 +78,7 @@ def capture(
     limit=256 * 1024 * 1024,
     cancelled=lambda: False,
 ):
-    """Drain launcher output pipes with the host runner's deadline and exact byte limit."""
+    """Drain launcher output pipes with the task's deadline and exact byte limit."""
     run_id = value["run_id"]
     if cancelled():
         raise Refused("launcher_cancelled")

@@ -1,7 +1,6 @@
 """Every rehearsal scenario has pass/fail coverage without a model or node."""
 
 import base64
-from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -334,16 +333,3 @@ def test_token_helper_never_passes_secret_in_arguments(monkeypatch, capsys):
     with pytest.raises(ValueError):
         node.github("DELETE", probe.PUBLIC, "git/refs/heads/main")
     assert not capsys.readouterr().out
-
-
-def test_boot_lock_tmpfiles_rule():
-    rule = Path(__file__).resolve().parents[1] / "node/etc/tmpfiles.d/homelab-task-run.conf"
-    assert rule.read_text().split() == [
-        "f",
-        "/run/lock/homelab-task-run.lock",
-        "0640",
-        "root",
-        "10001",
-        "-",
-        "-",
-    ]

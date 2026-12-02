@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -I
 """Consume the existing task queue as uid 21020 through the fixed launcher.
 
-Attempt ordering, retries, feedback and cost traces follow the host runner.
-Only the transport and the push credential change; no work-copy content is executed here.
+It orders each task's attempts, retries, feedback and cost traces; no work-copy content
+is executed here.
 """
 
 import argparse
@@ -674,11 +674,6 @@ def notify(task, status, reason):
         logger.warning("notice failed task=%d error=send_failed", task["id"])
 
 
-def run_lock_free():
-    locking.legacy_inactive()
-    return True
-
-
 def recover():
     launcher.request({"op": "task-recover"})
     from homelab.tasks import slices
@@ -704,8 +699,6 @@ def database():
 
 def turn(state):
     """One pass of the loop; True if it ran a task, so the next pass need not wait."""
-    if not run_lock_free():
-        return False
     if not state["recovered"]:
         recover()
         state["recovered"] = True
@@ -772,7 +765,7 @@ def main(argv=None):
             keepalives_count=2,
         ) as session:
             connection = session
-            with locking.runner_lock(session), locking.host_run_lock():
+            with locking.runner_lock(session):
                 try:
                     keeper = threading.Thread(target=keep_lock, args=(stop,), daemon=True)
                     keeper.start()
@@ -782,7 +775,7 @@ def main(argv=None):
                     if enabled_roles():
                         from homelab.runs.slice_loop import Service
 
-                        service = Service(database, RUNS, locking.legacy_inactive)
+                        service = Service(database, RUNS)
                         state["slices"] = service
                     while True:
                         try:
@@ -793,7 +786,7 @@ def main(argv=None):
                         if not worked:
                             time.sleep(POLL_SECONDS)
                 finally:
-                    # Keep both locks until all live launches have stopped.
+                    # Keep the lock until all live launches have stopped.
                     stop.set()
                     if service is not None:
                         service.close()
