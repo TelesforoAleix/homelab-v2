@@ -454,7 +454,7 @@ async def task_refusal(request, *, eval_purpose=None):
     purpose = body.get("model")
     if not isinstance(purpose, str) or purpose not in grant["purposes"]:
         return refuse("purpose", 403, "This task token does not offer that purpose")
-    # homelab-task-run looks for these words to tell a spent budget from a failed agent.
+    # `runs` looks for these words to tell a spent budget from a failed agent.
     if task_budget_spent(key, grant):
         return refuse("budget", 429, "This task's request budget is spent")
     return None

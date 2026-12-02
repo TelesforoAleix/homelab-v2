@@ -44,7 +44,6 @@ containment and the API contracts. Only the LiteLLM container holds the gateway 
 | `launcher` | Root socket helper that starts every agent container from fixed profiles | Host service on the node | [operations.md](docs/operations.md#install-the-fixed-fence-launcher) |
 | `fence` | The sealed CLI image, its allow-list proxy and probe that the launcher builds on | Host files and containers on the node | [operations.md](docs/operations.md#install-the-cli-fence) |
 | `deployer` | Root socket helper that installs application images from `main` with rollback | Host service on the node | [deployer.md](docs/deployer.md) |
-| `host-runner` | `homelab-task-run` and `homelab-task-runner`, the host execution path kept as the rollback | Host scripts and a systemd unit | [runs.md](docs/runs.md#coding-tasks-in-a-container) |
 | `telegram-bot` | python-telegram-bot service: commands, planning reads, inbox, order endpoint | Host service on the node, as `homelab-bot` | [telegram-bot.md](docs/telegram-bot.md) |
 | `data-volumes` | The encrypted main and bulk volumes, their unlock script and `homelab-data.target` | Node host | [node.md](docs/node.md#data-volumes) |
 | `notifier` | `homelab-notify.sh` and the units and helpers that send through it: failure alerts, watchdog, image-cost and queue notices | Node host | [node.md](docs/node.md#host-files-and-recovery) |

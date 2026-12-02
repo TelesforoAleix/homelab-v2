@@ -57,8 +57,8 @@ container; `runs` has no Docker socket or tool logins. Whole-slice CLI turns, wr
 read-only reviews, conversation resumes and usage fallback are enabled through
 `HOMELAB_RUN_ROLES=slice,cut,review`. Ended CLI copies are removed through the launcher
 immediately on failure/cancellation and after three days otherwise; later messages prepare a
-fresh branch copy and retain the harness session. The old host runner is stopped and disabled,
-kept installed only for rollback; its `homelab_roles` table is unused by `runs`.
+fresh branch copy and retain the harness session. `runs` is the only execution path; the
+legacy `homelab_roles` table is unused.
 
 Tasks are [submitted](runs.md#task-store) to Postgres and queued by Procrastinate.
 Pi ticket entries, including evals that name Pi, use public configurations under

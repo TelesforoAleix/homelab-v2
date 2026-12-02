@@ -132,7 +132,7 @@ moved, and put incompatible changes under a new version that runs beside the old
 
 - **Version:** 1 (`homelab-queue-notice [--task]`, text on stdin).
 - **Provider:** `notifier` (`node/usr/local/sbin/homelab-queue-notice`). **Users:** the Mac job
-  queue (`mac/profile_queue.py`) and the host runner's failure notices.
+  queue (`mac/profile_queue.py`).
 - **Source:** `node/usr/local/sbin/homelab-queue-notice`.
 - **Change safely:** keep the stdin-only text and the prefixes; notice text must never reach
   an argument, a unit property or the journal.

@@ -1,4 +1,4 @@
-"""Application-scoped run API; the existing host runner consumes its task bridge."""
+"""Application-scoped run API; the `runs` service consumes its task bridge."""
 
 from __future__ import annotations
 

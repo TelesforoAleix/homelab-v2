@@ -33,7 +33,7 @@ Position = Annotated[int, Field(ge=1, le=INT_MAX)]
 
 
 def repository_path(value: str) -> str:
-    # The same rule homelab-task-run applies to a pin, so a bad path fails here, not at run time.
+    # The same rule `runs` applies to a pin, so a bad path fails here, not at run time.
     parts = value.split("/")
     if (
         "\n" in value

@@ -246,7 +246,7 @@ def test_service_fallback_and_message_resume_with_fake_launcher_and_github(
     def database():
         yield enabled
 
-    service = Service(database, tmp_path, lambda: None)
+    service = Service(database, tmp_path)
     try:
         service.run(slices.claim(enabled))
         first = api_runs.read("factory", run_id)
@@ -288,14 +288,13 @@ def test_dispatcher_never_starts_more_than_two_cli_runs(monkeypatch, tmp_path):
 
     monkeypatch.setattr(slices, "claim", lambda _: {"id": len(started)})
     monkeypatch.setattr(slices, "sweep", lambda _, **kw: 0)
-    service = Service(database, tmp_path, lambda: None)
+    service = Service(database, tmp_path)
 
     def run(saved):
         started.append(saved)
         assert release.wait(10)
 
     monkeypatch.setattr(service, "run", run)
-    monkeypatch.setattr(service, "legacy_inactive", lambda: None)
     service.start()
     try:
         deadline = time.monotonic() + 5
@@ -390,7 +389,7 @@ def test_unavailable_usage_readings_wait_without_spending_a_turn(enabled, monkey
     def unavailable(*args, **kwargs):
         raise execute.launcher.Refused("launcher_unavailable")
 
-    service = Service(database, tmp_path, lambda: None)
+    service = Service(database, tmp_path)
     monkeypatch.setattr(execute, "codex_usage", unavailable)
     monkeypatch.setattr(service.cache, "read", unavailable)
     try:
@@ -501,7 +500,7 @@ def test_service_reprepares_removed_copy_and_resumes_session(enabled, monkeypatc
     def database():
         yield enabled
 
-    service = Service(database, tmp_path, lambda: None)
+    service = Service(database, tmp_path)
     try:
         service.run(slices.claim(enabled))
         assert prepares == [run_id]
@@ -583,7 +582,7 @@ def test_failed_prepare_removes_partial_copy_immediately(enabled, monkeypatch, t
     def database():
         yield enabled
 
-    service = Service(database, tmp_path, lambda: None)
+    service = Service(database, tmp_path)
     try:
         service.run(slices.claim(enabled))
         assert api_runs.read("factory", run_id)["status"] == "failed"

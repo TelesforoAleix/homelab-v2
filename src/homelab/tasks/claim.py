@@ -1,8 +1,8 @@
-"""Hand the host runner its next task: `python -m homelab.tasks.claim`.
+"""Hand `runs` its next task; also `python -m homelab.tasks.claim`.
 
-Prints the claimed task as JSON, or `null` when the queue is empty. With `--recover`, returns what
-a dead runner left `running` to the queue instead. The runner reaches this through `docker exec`,
-because Postgres has no host port and no container has Docker.
+`runs` calls `claim` and `recover` on its own locked session. The command prints the claimed task
+as JSON, or `null` when the queue is empty. With `--recover`, it returns what a dead runner left
+`running` to the queue instead.
 """
 
 from __future__ import annotations

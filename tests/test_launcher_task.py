@@ -13,9 +13,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from homelab.runs import task_run
 from tests import launcher_task_probe, test_launcher
 from tests.test_launcher import IMAGE, PROFILES, ROOT, launcher
-from tests.test_task_run import runner
+
+# The read-only reviewer command; `runs` sends no review, so the profile's shape is held here.
+REVIEWER = task_run.PI.replace("TOOLS", "read,grep,ls")
 
 SHAPES = {
     "prepare": {
@@ -69,6 +72,75 @@ SHAPES = {
 env = test_launcher.env
 
 
+def docker_arguments(
+    name,
+    copy,
+    uid,
+    gid,
+    network,
+    *,
+    venv_read_only,
+    git_read_only=True,
+    work_read_only=False,
+    env=(),
+    stdin=False,
+    entry=("sh", "-c"),
+    entrypoint=None,
+):
+    """The exact `docker run` arguments each shape of the task profile must produce."""
+    tmpfs = f"rw,exec,nosuid,nodev,size={task_run.TMPFS}"
+    command = [
+        "docker",
+        "run",
+        "--rm",
+        "--name",
+        name,
+        "--pull",
+        "never",
+        "--init",
+        "--user",
+        f"{uid}:{gid}",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--read-only",
+        "--tmpfs",
+        f"/tmp:{tmpfs},mode=1777",
+        "--tmpfs",
+        f"/home/task:{tmpfs},uid={uid},gid={gid},mode=0700",
+        "--memory",
+        task_run.MEMORY,
+        "--memory-swap",
+        task_run.MEMORY,
+        "--cpus",
+        task_run.CPUS,
+        "--pids-limit",
+        task_run.PIDS,
+        "--log-driver",
+        "none",
+        "--network",
+        network,
+        "--workdir",
+        "/work",
+        "--mount",
+        f"type=bind,src={copy},dst=/work" + (",readonly" if work_read_only else ""),
+    ]
+    if work_read_only:
+        git_read_only = venv_read_only = False
+    if git_read_only:
+        command += ["--mount", f"type=bind,src={copy}/.git,dst=/work/.git,readonly"]
+    if venv_read_only:
+        command += ["--mount", f"type=bind,src={copy}/.venv,dst=/work/.venv,readonly"]
+    if stdin:
+        command.append("--interactive")
+    for variable in env:
+        command += ["--env", variable]
+    if entrypoint:
+        command += ["--entrypoint", entrypoint]
+    return [*command, task_run.IMAGE, *entry]
+
+
 @pytest.fixture
 def task_env(env, tmp_path, monkeypatch):
     root = tmp_path / "task-work"
@@ -97,26 +169,26 @@ def task_request(shape="check", **updates):
         "HOMELAB_PI_VERSION": "0.1",
         "HOMELAB_TASK_TOKEN": "PRIVATE TOKEN",
         "HOMELAB_TASK_PURPOSE": "task-worker",
-        "HOMELAB_PI_MODELS": runner.pi_models("task-worker"),
-        "HOMELAB_PI_SETTINGS": runner.pi_settings(shell=shape != "review"),
+        "HOMELAB_PI_MODELS": task_run.pi_models("task-worker"),
+        "HOMELAB_PI_SETTINGS": task_run.pi_settings(shell=shape != "review"),
         "UV_NO_SYNC": "1",
         "PYTHONPYCACHEPREFIX": "/tmp/pycache",
         "GIT_AUTHOR_NAME": "Fixture",
         "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
     }
     arguments = {
-        "prepare": [runner.PREPARE, "prepare", "tests/unit.py"],
-        "agent": [runner.AGENT],
-        "review": [runner.REVIEWER],
-        "check": [runner.CHECK, "check", "a" * 40, "uv run pytest", "tests/unit.py"],
+        "prepare": [task_run.PREPARE, "prepare", "tests/unit.py"],
+        "agent": [task_run.AGENT],
+        "review": [REVIEWER],
+        "check": [task_run.CHECK, "check", "a" * 40, "uv run pytest", "tests/unit.py"],
         "commit": [
-            runner.COMMIT,
+            task_run.COMMIT,
             json.dumps(
                 {
                     "base": "a" * 40,
                     "allowed": ["src"],
                     "pinned": ["tests/unit.py"],
-                    "message_file": runner.COMMIT_MESSAGE,
+                    "message_file": task_run.COMMIT_MESSAGE,
                 }
             ),
         ],
@@ -139,19 +211,19 @@ def test_task_exact_argument_equality(task_env, shape):
     before = copy.deepcopy(request)
     args, name = launcher.run_arguments(request, PROFILES)
     expected = (
-        runner.container("previous-name", task_env.task_work, 1000, 1000, **SHAPES[shape])
+        docker_arguments("previous-name", task_env.task_work, 1000, 1000, **SHAPES[shape])
         + request["arguments"]
     )
     expected[expected.index("previous-name")] = name
-    expected[expected.index(runner.IMAGE)] = IMAGE
+    expected[expected.index(task_run.IMAGE)] = IMAGE
     assert args == expected
     assert name == "homelab-launcher-task-" + request["run_id"]
     assert request == before
 
 
 def test_configured_agent_script_is_data_after_fixed_entry(task_env):
-    config, _, _ = runner.load_configuration(ROOT / "configurations/pi/base")
-    request = task_request("agent", arguments=[runner.pi_script(config)])
+    config, _, _ = task_run.load_configuration(ROOT / "configurations/pi/base")
+    request = task_request("agent", arguments=[task_run.pi_script(config)])
     args, _ = launcher.run_arguments(request, PROFILES)
     assert args[args.index(IMAGE) + 1 :] == ["sh", "-c", *request["arguments"]]
 

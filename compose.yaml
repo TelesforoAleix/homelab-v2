@@ -143,18 +143,6 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: /sys/fs/cgroup/system.slice
-        target: /run/host-services
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /run/lock
-        target: /run/host-locks
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
         source: /etc/homelab/runs
         target: /run/secrets
         read_only: true

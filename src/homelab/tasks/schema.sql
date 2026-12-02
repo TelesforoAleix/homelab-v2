@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS homelab_runs (
 CREATE INDEX IF NOT EXISTS homelab_runs_changes ON homelab_runs(application, revision);
 CREATE INDEX IF NOT EXISTS homelab_runs_predecessors ON homelab_runs USING gin(predecessors);
 
--- Expand only; the host task bridge still handles tickets and evals unchanged.
+-- Expand only; the task bridge still handles tickets and evals unchanged.
 ALTER TABLE homelab_runs ADD COLUMN IF NOT EXISTS resumable boolean NOT NULL DEFAULT false;
 ALTER TABLE homelab_runs ADD COLUMN IF NOT EXISTS session_id text;
 ALTER TABLE homelab_runs ADD COLUMN IF NOT EXISTS work_id text;
@@ -161,7 +161,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE TRIGGER homelab_run_touch BEFORE UPDATE ON homelab_runs
     FOR EACH ROW EXECUTE FUNCTION homelab_run_touch();
 
--- Synchronize without changing the host runner's protocol. Legacy tasks have no run row.
+-- Synchronize without changing the task queue's protocol. Legacy tasks have no run row.
 CREATE OR REPLACE FUNCTION homelab_run_task_changed() RETURNS trigger AS $$
 DECLARE
     run_id uuid;

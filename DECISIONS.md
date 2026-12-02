@@ -1177,3 +1177,16 @@ boundary check.
 needs an executor; its validation error now locates `eval.executor`, so the refusal names
 `$.eval.executor` without changing the schema or exposing caller values. The overlay refusal
 keeps precedence when both constraints fail.
+
+**2026-12-02 — The old host runner is removed.** `runs` replaced `homelab-task-runner.service`
+on 2026-11-17; the host runner then stayed stopped and disabled for two weeks as the rollback,
+and nothing called it. This change removes `homelab-task-runner`, `homelab-task-run`, their
+unit, the `homelab-task-run.lock` tmpfiles rule and their tests. In `runs` it removes the
+safeguards that existed only for the old runner: `legacy_inactive`, which read the unit's
+cgroup through the `/run/host-services` bind, `host_run_lock`, the flock on
+`/run/host-locks/homelab-task-run.lock`, both binds and their refusals. `runner_lock`, the
+Postgres advisory lock that keeps a second `runs` out, stays, as do the `tasks` queue and
+`run_coding_task`. There is no fallback execution path: a launcher or `runs` failure is fixed
+forward or by the platform rollback. The task profile's parity test now compares the launcher
+with what `homelab.runs.task_run` sends. `queue-notice` keeps version 1; its only user is the
+Mac queue. The node removal steps are in `docs/operations.md`.

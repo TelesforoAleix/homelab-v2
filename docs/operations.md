@@ -44,6 +44,36 @@ network in `compose.yaml` has a fixed subnet. The shared `homelab-models` networ
 Docker's default address pools so that another project starting in parallel cannot take the
 default network's range and stop the stack from starting.
 
+### Remove the old host runner
+
+`runs` is the only execution path; the stopped host runner and its files are no longer in
+`node/`. Run this once on a node that still has them, after the merge that removed them, as root
+with submissions idle. Run the lines one at a time; a nonzero exit means stop and resolve it
+before going on. The removed files
+remain in git history if a later investigation needs them.
+
+```bash
+sudo -i
+cd /srv/homelab/homelab-v2
+git pull --ff-only
+! systemctl is-active --quiet homelab-task-runner.service
+systemctl disable homelab-task-runner.service
+ls -l /etc/systemd/system/homelab-task-runner.service /usr/local/sbin/homelab-task-runner /usr/local/sbin/homelab-task-run /etc/tmpfiles.d/homelab-task-run.conf /run/lock/homelab-task-run.lock
+rm /etc/systemd/system/homelab-task-runner.service
+rm /usr/local/sbin/homelab-task-runner /usr/local/sbin/homelab-task-run
+rm /etc/tmpfiles.d/homelab-task-run.conf
+systemctl daemon-reload
+rm /run/lock/homelab-task-run.lock
+docker compose up -d --wait --wait-timeout 120 runs
+test "$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' "$(docker compose ps -q runs)")" = 'running healthy'
+! docker inspect --format '{{range .Mounts}}{{.Destination}} {{end}}' "$(docker compose ps -q runs)" | grep -E '/run/host-(services|locks)'
+! docker compose logs --no-log-prefix runs | grep -E 'legacy_|host_run_lock|manual_run_active'
+exit
+```
+
+`docker compose up` recreates `runs` because its mounts changed. Then have one run deliver
+through the run API, as after any deploy.
+
 ## Check health
 
 `curl -fsS http://127.0.0.1:8000/health` must return `"status":"ok"` with the version, the
@@ -84,8 +114,8 @@ docker compose exec api homelab eval
 | update the Telegram bot, its inbox helper, order endpoint or `/backup` | [Operating the bot](telegram-bot.md#operating-the-bot) |
 | install or update the Mac tools, router, profiles or menu bar app | [Mac worker](mac.md#install-and-update-the-mac-tools) |
 | install the CLI fence, the launcher or its `task` profile | [Install the fixed fence launcher](#install-the-fixed-fence-launcher) |
-| provision, switch or roll back the `runs` service | [Runs service](runs.md#runs-service) |
-| use or roll back the stopped host task runner | [Coding tasks in a container](runs.md#coding-tasks-in-a-container) |
+| provision or enable the `runs` service | [Runs service](runs.md#runs-service) |
+| update the task image or requeue a stopped task | [Coding tasks in a container](runs.md#coding-tasks-in-a-container) |
 | provision run keys or change a key's repository policy | [Key file and repository policy](run-api.md#key-file-and-repository-policy) |
 | install or roll back the application deployer | [Install host files](deployer.md#install-host-files) |
 | change the code context server's repositories | [Code context server](node.md#code-context-server) |
@@ -330,9 +360,6 @@ SSH accounts work through Tailscale.
    sudo install -m 0644 -o root -g root node/etc/containerd/config.toml /etc/containerd/config.toml
    sudo install -m 0644 -o root -g root node/etc/sysctl.d/99-homelab-swappiness.conf /etc/sysctl.d/99-homelab-swappiness.conf
    sudo install -m 0644 -o root -g root node/etc/profile.d/homelab-console-timeout.sh /etc/profile.d/homelab-console-timeout.sh
-   sudo install -d -m 0755 -o root -g root /etc/tmpfiles.d
-   sudo install -m 0644 -o root -g root node/etc/tmpfiles.d/homelab-task-run.conf /etc/tmpfiles.d/homelab-task-run.conf
-   sudo systemd-tmpfiles --create /etc/tmpfiles.d/homelab-task-run.conf
    sudo visudo -cf node/etc/sudoers.d/homelab-agent-v2
    sudo install -m 0440 -o root -g root node/etc/sudoers.d/homelab-agent-v2 /etc/sudoers.d/homelab-agent-v2
    sudo install -m 0644 -o root -g root node/etc/homelab-copy.recipient /etc/homelab-copy.recipient
@@ -341,21 +368,9 @@ SSH accounts work through Tailscale.
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-inbox /usr/local/sbin/homelab-inbox
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-context /usr/local/sbin/homelab-context
    sudo install -m 0644 -o root -g root node/opt/homelab-context/* /opt/homelab-context/
-   sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-task-run /usr/local/sbin/homelab-task-run
    sudo install -m 0644 -o root -g root node/opt/homelab-task/Dockerfile /opt/homelab-task/Dockerfile
-   # Inspect the runner diff in the loop above before this host-file install.
-   sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-task-runner /usr/local/sbin/homelab-task-runner
    # Create the diff-only bind source before starting the API; leave the run store root-only.
    sudo install -d -m 0750 -o root -g 10001 /srv/homelab/task-runs/eval-diffs
-   # After updating the runner and Compose: restart both, then submit one small eval
-   # and read it back through GET /v1/runs/<id> with its delivered commits.
-   # sudo systemctl restart homelab-task-runner.service
-   # sudo systemctl restart homelab.service
-   # Both scripts must be updated together for CLI worker routes. The task image is unchanged.
-   # CLI routes need the installed homelab-fence command and its Codex login; do not
-   # copy that login or credentials into this tree or the task image. Its existing work/runs
-   # parents must be available under /srv/factory; turn folders are created 21000:21000, 0700.
-   # The worker default remains LiteLLM; a reviewer route must remain LiteLLM too.
    sudo install -m 0644 -o root -g root node/etc/homelab-task/github_known_hosts /etc/homelab-task/github_known_hosts
    sudo install -m 0644 -o root -g root node/opt/homelab-package-proxy/* /opt/homelab-package-proxy/
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-queue-notice /usr/local/sbin/homelab-queue-notice
@@ -386,7 +401,7 @@ SSH accounts work through Tailscale.
    sudo visudo -c
    sudo sshd -t
    sudo systemd-analyze --generators=yes verify /etc/systemd/system/homelab.service /etc/systemd/system/homelab-data.target /etc/systemd/system/homelab-notify@.service /etc/systemd/system/homelab-watchdog.service /etc/systemd/system/homelab-watchdog.timer /etc/systemd/system/homelab-telegram-bot.service /etc/systemd/system/homelab-bot-data-ready.service /etc/systemd/system/homelab-bot-data-released.service /etc/systemd/system/wifi-powersave-off.service /etc/systemd/system/homelab-copy-reminder.service /etc/systemd/system/homelab-copy-reminder.timer /etc/systemd/system/homelab-context-refresh.service /etc/systemd/system/homelab-context-refresh.timer
-   sudo systemd-analyze verify /etc/systemd/system/homelab-image-cost-notice.service /etc/systemd/system/homelab-image-cost-notice.timer /etc/systemd/system/homelab-task-runner.service
+   sudo systemd-analyze verify /etc/systemd/system/homelab-image-cost-notice.service /etc/systemd/system/homelab-image-cost-notice.timer
    ```
 
    The context image and its private repository list are set up after Docker and the data
@@ -399,10 +414,9 @@ SSH accounts work through Tailscale.
    Compose creates `/srv/homelab/task-tokens` and `/srv/homelab/task-costs` on first start and the
    first run tightens both (`root:10001`, `0750` and `0770`), so LiteLLM can append costs; restart
    `homelab.service` after merging, since LiteLLM needs the new mount and `task_cost_dir`. The
-   task runner creates `/srv/homelab/task-work`; see
+   launcher creates the task folders under `/srv/homelab/task-work`; see
    [Coding tasks in a container](runs.md#coding-tasks-in-a-container). Compose builds `package-proxy`
-   from the application clone; the copy in `/opt` only records what is installed. Push keys are
-   not part of a rebuild: each is a new deploy key, issued on the owner's go.
+   from the application clone; the copy in `/opt` only records what is installed.
 
    The bot environment stays on the root filesystem so it works before unlock. Venv
    directories are `0755`, data/Python files `0644`, and executable entry points `0755`,
@@ -430,8 +444,7 @@ SSH accounts work through Tailscale.
    daemon reload or bot restart is needed. The command starts a collected transient service
    with the existing bot account and TPM-sealed `LoadCredentialEncrypted` credential
    (`bot-token:/etc/homelab-telegram-bot/token.cred`), an eight-second runtime limit and no retry.
-   `--task` changes the prefix to "Task: " and passes it to the `--send` step; the task runner uses
-   it. Stdin is bounded to 16,384 characters; line breaks become spaces, controls are stripped,
+   `--task` changes the prefix to "Task: " and passes it to the `--send` step. Stdin is bounded to 16,384 characters; line breaks become spaces, controls are stripped,
    and the prefixed notice is capped at 1,000 characters. The shared sender's output is
    discarded so notice text cannot enter the journal. Validate the transient service properties
    with `systemd-analyze verify` before installing and test from the Mac:
@@ -465,7 +478,7 @@ SSH accounts work through Tailscale.
    sudo systemctl reload ssh.service
    sudo systemctl disable docker.service docker.socket containerd.service
    sudo systemctl enable --now tailscaled.service chrony.service wifi-powersave-off.service
-   sudo systemctl enable homelab-telegram-bot.service homelab-bot-data-ready.service homelab-watchdog.timer homelab-copy-reminder.timer homelab-context-refresh.service homelab-context-refresh.timer homelab-image-cost-notice.timer homelab-dump.timer homelab-task-runner.service
+   sudo systemctl enable homelab-telegram-bot.service homelab-bot-data-ready.service homelab-watchdog.timer homelab-copy-reminder.timer homelab-context-refresh.service homelab-context-refresh.timer homelab-image-cost-notice.timer homelab-dump.timer
    sudo ufw default deny incoming
    sudo ufw default allow outgoing
    sudo ufw default deny routed
@@ -792,18 +805,15 @@ the commands, diffs, probes and rollback.
    work/run roots: group or other write is accepted only with the sticky bit (including
    Factory's existing 1733 roots); other writable or non-root-owned roots are refused. Run `sudo python3 tests/launcher_task_probe.py` (14 checks),
    and add `--private` with the private-repository credentials for the fifteenth check.
-2. Install `/etc/tmpfiles.d/homelab-task-run.conf` (step 6 already does) and run
-   `systemd-tmpfiles --create /etc/tmpfiles.d/homelab-task-run.conf` to create the boot lock.
-3. Provision the `runs` service, the launcher sandbox write allowance and the per-service
-   secret copies using [Runs service](runs.md#runs-service), then restore the enabled
-   configuration with [Switch to runs](runs.md#switch-to-runs) steps 4 and 5. Restart every
+2. Provision the `runs` service, the launcher sandbox write allowance and the per-service
+   secret copies using [Runs service](runs.md#runs-service), then enable it with
+   [Enable runs and its roles](runs.md#enable-runs-and-its-roles). Restart every
    launcher socket client after the launcher socket. The node starts `runs` with the platform
-   and enables `HOMELAB_RUN_ROLES=slice,cut,review`; the old host runner stays installed but
-   stopped and disabled as rollback.
-4. Provision the run API's root-owned digest file with each key's repository policy using
+   and enables `HOMELAB_RUN_ROLES=slice,cut,review`; `runs` is the only execution path.
+3. Provision the run API's root-owned digest file with each key's repository policy using
    [Key file and repository policy](run-api.md#key-file-and-repository-policy). Preserve
    Factory's existing bearer key; the API alone receives the read-only key-file mount.
-5. Install the application deployer and its manifests using
+4. Install the application deployer and its manifests using
    [deployer.md](deployer.md#install-host-files).
 
 ### Install the CLI fence
@@ -815,14 +825,12 @@ no credentials are copied or changed. Its internal and egress networks use `172.
 and `172.30.0.0/16`, with no published ports.
 
 Show the installed-file diffs before copying (a missing destination is a new file), then install
-root:root directories at 0755, configuration/Dockerfiles at 0644 and scripts at 0755.
-Also install `homelab-task-run` with its install command above after reviewing its diff:
+root:root directories at 0755, configuration/Dockerfiles at 0644 and scripts at 0755:
 
 ```bash
 sudo diff -ruN /opt/homelab-fence node/opt/homelab-fence
 sudo diff -uN /usr/local/sbin/homelab-fence node/usr/local/sbin/homelab-fence
 sudo diff -uN /usr/local/sbin/homelab-check-fence node/usr/local/sbin/homelab-check-fence
-sudo diff -u /usr/local/sbin/homelab-task-run node/usr/local/sbin/homelab-task-run
 # Review the diffs above before continuing; diff exits 1 when files differ.
 sudo install -d -m 0755 -o root -g root /opt/homelab-fence /opt/homelab-fence/cli /opt/homelab-fence/proxy
 sudo install -m 0644 -o root -g root node/opt/homelab-fence/compose.yaml /opt/homelab-fence/
@@ -836,10 +844,8 @@ sudo docker compose -f /opt/homelab-fence/compose.yaml up -d cli-proxy
 sudo homelab-check-fence
 ```
 
-Require all four PASS lines, then run one CLI-route task through `homelab-fence` using the
-existing route and login, and check its done check, review and commit. The worker default
-remains LiteLLM. For rollback, restore the previous `homelab-task-run` command from its
-commit so it calls the still-installed `factory-cli`; leave the existing roots and logins alone.
+Require all four PASS lines. For rollback, restore the previous fence files from their commit
+and use the still-installed `factory-cli`; leave the existing roots and logins alone.
 
 ### Install the fixed fence launcher
 
@@ -980,9 +986,9 @@ rollback is needed.
 
 #### Task launcher profile
 
-The `task` profile reproduces `homelab-task-run`'s `container()` arguments, including entry
-commands, for these shapes. The `runs` service calls it for every ticket attempt; the stopped
-host task scripts start their containers directly. The execution service's uid is 21020, with
+The `task` profile fixes the container arguments, including entry commands, for these shapes.
+The `runs` service calls it for every ticket attempt and is its only caller; `runs` sends no
+`review` shape. The execution service's uid is 21020, with
 Factory's `cli-run`, `bundle` and `usage` permissions as well as `task`.
 
 | Shape | Network | Work mounts | Fixed entry | Required `env` names |
@@ -1097,8 +1103,8 @@ sudo systemctl stop homelab-launcher.service
 sudo systemctl restart homelab-launcher.socket
 ```
 
-This withdraws `task` and uid 21020's permissions. The retained host task runner is disabled and available only for rollback until its removal;
-no data volume, secret, login or network change is needed.
+This withdraws `task` and uid 21020's permissions, so `runs` cannot start task containers until
+the launcher is restored; no data volume, secret, login or network change is needed.
 
 ### Installed modes
 
@@ -1116,7 +1122,6 @@ The `.d` rows cover each unit's drop-in directory.
 | `node/etc/containerd/` | `0755` | `0644` |
 | `node/etc/sysctl.d/` | `0755` | `0644` |
 | `node/etc/profile.d/` | `0755` | `0644` |
-| `node/etc/tmpfiles.d/` | `0755` | `0644` |
 | `node/etc/systemd/system/` | `0755` | `0644` |
 | `node/etc/systemd/system/homelab-notify@.service.d/` | `0755` | `0644` |
 | `node/etc/systemd/system/homelab-watchdog.service.d/` | `0755` | `0644` |
