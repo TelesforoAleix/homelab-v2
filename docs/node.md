@@ -65,9 +65,13 @@ The corpus lives at `/srv/homelab/homelab-v2-data/originals/corpus/`, mounted re
 only a public recipient is installed. The Mac writes directly to a mounted removable or
 ejectable volume, excluding the startup volume and every APFS volume in its boot container,
 checks the reported encrypted byte count, then calls `confirm` to atomically record the
-last-good time and bytes outside the encrypted volume. A daily persistent timer uses that
-record and the existing notifier to remind the owner after seven days, or before any copy.
-No archive is staged, and the private identity remains in the owner's password manager.
+last-good time and bytes outside the encrypted volume. `homelab-copy offsite` streams the
+same encrypted archive to Cloudflare R2 nightly and confirms only after the object's size
+matches the streamed count. Both paths update the same record; a daily persistent timer
+alerts when it is more than two days old, or before any copy. No archive is staged, and the
+private identity remains in the owner's password manager. Credentials stay in a root-only
+rclone configuration on the node. Installation, retention and restore are in
+[Originals copy operations](operations.md#nightly-originals-copy-to-r2).
 
 ## Code context server
 

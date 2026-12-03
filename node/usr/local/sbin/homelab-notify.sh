@@ -18,7 +18,7 @@
 #
 # USAGE
 #   homelab-notify.sh "message text"
-#   homelab-notify.sh --alert <bot|watchdog|homelab|dump>
+#   homelab-notify.sh --alert <bot|watchdog|homelab|dump|deployer|health|offsite>
 #
 set -euo pipefail
 
@@ -89,7 +89,8 @@ compose_alert() {
         dump)         unit="homelab-dump.service" ;;
         deployer)     unit="homelab-deployer.service" ;;
         health)       unit="homelab-health.service" ;;
-        *) die "unknown alert alias: '${alias}' (expected bot, watchdog, homelab, dump, deployer or health)" ;;
+        offsite)      unit="homelab-offsite.service" ;;
+        *) die "unknown alert alias: '${alias}' (expected bot, watchdog, homelab, dump, deployer, health or offsite)" ;;
     esac
 
     # Add aliases alongside their OnFailure= drop-ins so failures can alert.
@@ -101,7 +102,7 @@ compose_alert() {
 
 case "${1:-}" in
     --alert)
-        [ $# -eq 2 ] || die "usage: homelab-notify.sh --alert <bot|watchdog|homelab|dump>"
+        [ $# -eq 2 ] || die "usage: homelab-notify.sh --alert <bot|watchdog|homelab|dump|deployer|health|offsite>"
         compose_alert "$2"
         ;;
     -* )

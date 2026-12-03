@@ -22,6 +22,7 @@ ALERT_UNITS = {
     "dump": "homelab-dump.service",
     "deployer": "homelab-deployer.service",
     "health": "homelab-health.service",
+    "offsite": "homelab-offsite.service",
 }
 
 
@@ -181,7 +182,7 @@ def test_notifier_accepts_only_current_alert_aliases(alias: str, tmp_path: Path)
         assert not journal_unit.exists()
         expected = (
             f"unknown alert alias: '{alias}' "
-            "(expected bot, watchdog, homelab, dump, deployer or health)"
+            "(expected bot, watchdog, homelab, dump, deployer, health or offsite)"
         )
         assert expected in result.stderr
 
@@ -265,4 +266,60 @@ def test_health_check_units_read_docker_and_alert_on_their_own_failure():
     assert timer.get("Timer", "OnBootSec") == "5min"
     assert timer.get("Timer", "OnUnitActiveSec") == "15min"
     assert timer.get("Timer", "Unit") == "homelab-health.service"
+    assert timer.get("Install", "WantedBy") == "timers.target"
+
+
+def test_offsite_units_stream_with_private_state_and_read_only_inputs():
+    service = ConfigParser(interpolation=None, strict=False)
+    service.read(UNITS / "homelab-offsite.service")
+    assert service.get("Unit", "OnFailure") == "homelab-notify@offsite.service"
+    assert "network-online.target" in service.get("Unit", "After").split()
+    assert "homelab-dump.service" in service.get("Unit", "After").split()
+    assert service.get("Unit", "Wants") == "network-online.target"
+    assert not service.has_option("Unit", "ConditionPathIsMountPoint")
+    assert service.get("Service", "Type") == "oneshot"
+    assert service.get("Service", "User") == "root"
+    assert service.get("Service", "ExecStart") == "/usr/local/sbin/homelab-copy offsite"
+    assert service.get("Service", "StateDirectory") == "homelab-copy"
+    assert service.get("Service", "StateDirectoryMode") == "0700"
+    assert service.get("Service", "ReadWritePaths") == "/var/lib/homelab-copy"
+    assert service.get("Service", "ReadOnlyPaths") == "/etc/homelab-copy /srv/homelab"
+    assert not service.has_option("Service", "Environment")
+    assert not service.has_option("Service", "LoadCredentialEncrypted")
+    health = ConfigParser(interpolation=None, strict=False)
+    health.read(UNITS / "homelab-health.service")
+    for key in [
+        "UMask",
+        "NoNewPrivileges",
+        "AmbientCapabilities",
+        "ProtectSystem",
+        "ProtectHome",
+        "PrivateTmp",
+        "PrivateDevices",
+        "ProtectProc",
+        "ProtectKernelTunables",
+        "ProtectKernelModules",
+        "ProtectKernelLogs",
+        "ProtectControlGroups",
+        "ProtectClock",
+        "ProtectHostname",
+        "RestrictNamespaces",
+        "RestrictRealtime",
+        "RestrictSUIDSGID",
+        "LockPersonality",
+        "MemoryDenyWriteExecute",
+        "RestrictAddressFamilies",
+        "SystemCallArchitectures",
+        "SystemCallFilter",
+        "SystemCallErrorNumber",
+    ]:
+        assert service.get("Service", key) == health.get("Service", key)
+    # Originals and the bot inbox can belong to unprivileged application users.
+    assert service.get("Service", "CapabilityBoundingSet") == "CAP_DAC_READ_SEARCH"
+    assert not service.has_section("Install")
+    timer = ConfigParser(interpolation=None)
+    timer.read(UNITS / "homelab-offsite.timer")
+    assert timer.get("Timer", "OnCalendar") == "*-*-* 01:00:00 UTC"
+    assert timer.getboolean("Timer", "Persistent")
+    assert timer.get("Timer", "Unit") == "homelab-offsite.service"
     assert timer.get("Install", "WantedBy") == "timers.target"

@@ -2,17 +2,23 @@
 """Stream encrypted originals and the bot inbox; acknowledge only a checked copy."""
 
 import argparse
+import getpass
+import io
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import time
+import warnings
 from pathlib import Path
 
 ROOT = Path("/srv/homelab")
 RECIPIENT = Path("/etc/homelab-copy.recipient")
 STATE = Path("/var/lib/homelab-copy/last-good.json")
 NOTIFY = "/usr/local/sbin/homelab-notify.sh"
+OFFSITE_CONFIG = Path("/etc/homelab-copy/rclone.conf")
 
 
 def stream(output, report):
@@ -72,7 +78,7 @@ def stream(output, report):
                 process.wait()
 
 
-def confirm(count):
+def confirm(count, timestamp=None):
     if count <= 0:
         raise ValueError("bytes must be positive")
     STATE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -80,7 +86,10 @@ def confirm(count):
     try:
         with temporary.open("x") as handle:
             os.chmod(temporary, 0o600)
-            json.dump({"timestamp": int(time.time()), "bytes": count}, handle)
+            json.dump(
+                {"timestamp": int(time.time()) if timestamp is None else timestamp, "bytes": count},
+                handle,
+            )
             handle.flush()
             os.fsync(handle.fileno())
         temporary.replace(STATE)
@@ -88,16 +97,92 @@ def confirm(count):
         temporary.unlink(missing_ok=True)
 
 
+def configure_offsite():
+    if os.geteuid() != 0:
+        raise ValueError("configuration requires root")
+    account = input("R2 account id: ").strip()
+    access = input("Access key id: ").strip()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        secret = getpass.getpass("Secret access key: ")
+    bucket = input("Bucket name: ").strip()
+    if not (
+        re.fullmatch(r"[a-fA-F0-9]{32}", account)
+        and re.fullmatch(r"[A-Za-z0-9]+", access)
+        and re.fullmatch(r"[A-Za-z0-9+/=_-]+", secret)
+        and re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", bucket)
+    ):
+        raise ValueError("invalid configuration")
+    directory = OFFSITE_CONFIG.parent
+    if directory.is_symlink():
+        raise ValueError("configuration directory must be real")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory.chmod(0o700)
+    os.chown(directory, 0, 0)
+    descriptor, temporary = tempfile.mkstemp(prefix=".rclone-", dir=directory)
+    try:
+        with os.fdopen(descriptor, "w") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            os.fchown(handle.fileno(), 0, 0)
+            handle.write(
+                "[r2]\ntype = s3\nprovider = Cloudflare\nregion = auto\nenv_auth = false\n"
+                f"access_key_id = {access}\nsecret_access_key = {secret}\n"
+                f"endpoint = https://{account}.r2.cloudflarestorage.com\n"
+                "no_check_bucket = true\n\n"
+                f"[offsite]\ntype = alias\nremote = r2:{bucket}\n"
+            )
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, OFFSITE_CONFIG)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def offsite():
+    timestamp = int(time.time())
+    stamp = time.strftime("%Y-%m-%d-%H%M", time.gmtime(timestamp))
+    target = f"offsite:homelab-originals-{stamp}.tar.age"
+    command = ["rclone", "--config", str(OFFSITE_CONFIG)]
+    upload = subprocess.Popen(
+        [*command, "rcat", target],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        report = io.StringIO()
+        stream(upload.stdin, report)
+        count = json.loads(report.getvalue())["bytes"]
+        upload.stdin.close()
+        if upload.wait():
+            raise ValueError("upload failed")
+    finally:
+        # A failed stream must not deliver EOF: rcat would commit a partial object.
+        if upload.poll() is None:
+            upload.kill()
+        upload.wait()
+        try:
+            upload.stdin.close()
+        except OSError:
+            pass
+    info = json.loads(
+        subprocess.check_output([*command, "lsjson", "--stat", target], stderr=subprocess.DEVNULL)
+    )
+    if not isinstance(info, dict) or type(info.get("Size")) is not int or info["Size"] != count:
+        raise ValueError("uploaded size differs from stream")
+    confirm(count, timestamp=timestamp)
+
+
 def status(remind=False):
     record = json.loads(STATE.read_text()) if STATE.exists() else None
     seconds = time.time() - record["timestamp"] if record else None
     if remind:
-        if seconds is None or seconds > 7 * 86400:
+        if seconds is None or seconds > 2 * 86400:
             days = str(int(seconds // 86400)) if seconds is not None else "unknown (no copy yet)"
             subprocess.run(
                 [
                     NOTIFY,
-                    f"weekly copy is {days} days old; plug the SD card into the Mac and send /backup",
+                    f"The off-node copy has not succeeded for {days} days.",
                 ],
                 check=True,
             )
@@ -109,6 +194,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("stream")
+    commands.add_parser("configure-offsite")
+    commands.add_parser("offsite")
     commands.add_parser("confirm").add_argument("bytes", type=int)
     commands.add_parser("status").add_argument("--remind", action="store_true")
     args = parser.parse_args()
@@ -117,9 +204,13 @@ def main():
             stream(sys.stdout.buffer, sys.stderr)
         elif args.command == "confirm":
             confirm(args.bytes)
+        elif args.command == "configure-offsite":
+            configure_offsite()
+        elif args.command == "offsite":
+            offsite()
         else:
             status(args.remind)
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except (OSError, ValueError, EOFError, getpass.GetPassWarning, subprocess.SubprocessError):
         print("homelab-copy: operation failed; no successful copy recorded", file=sys.stderr)
         return 1
     return 0
