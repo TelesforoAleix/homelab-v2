@@ -1,0 +1,205 @@
+#!/usr/bin/python3 -I
+"""Report watched containers that stopped, went missing, restart or are unhealthy.
+
+Run by homelab-health.service every 15 minutes. Reads Docker only (`docker ps -a` and
+`docker inspect` with fixed formats); it never starts, stops or changes a container.
+A problem is sent through homelab-notify.sh when two checks in a row see it, once; when
+a sent problem is gone, one recovery message follows. Logs carry counts only.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+WATCH = Path("/etc/homelab-health/watch.json")
+LOCAL_WATCH = Path("/etc/homelab-health/watch.local.json")
+STATE = Path("/var/lib/homelab-health/state.json")
+VOLUME = "/srv/homelab"
+NOTIFY = "/usr/local/sbin/homelab-notify.sh"
+PROJECT = "com.docker.compose.project"
+INSPECT_FORMAT = (
+    '{{index .Config.Labels "com.docker.compose.project"}}\t'
+    '{{index .Config.Labels "com.docker.compose.service"}}\t'
+    '{{index .Config.Labels "com.docker.compose.oneoff"}}\t'
+    "{{.State.Status}}\t"
+    "{{if .State.Health}}{{.State.Health.Status}}{{end}}"
+)
+
+
+class Malformed(Exception):
+    pass
+
+
+def read_watch(path: Path) -> dict[str, list[str]]:
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise Malformed(f"{path}: {error.__class__.__name__}") from None
+    if not isinstance(data, dict) or not all(
+        isinstance(project, str)
+        and project
+        and isinstance(services, list)
+        and all(isinstance(service, str) and service for service in services)
+        for project, services in data.items()
+    ):
+        raise Malformed(f"{path}: expected {{project: [service, ...]}}")
+    return data
+
+
+def watched() -> set[tuple[str, str]]:
+    pairs = set()
+    for path in (WATCH, LOCAL_WATCH):
+        if path is LOCAL_WATCH and not path.exists():
+            continue
+        for project, services in read_watch(path).items():
+            pairs.update((project, service) for service in services)
+    return pairs
+
+
+def docker(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["docker", *args], capture_output=True, text=True, timeout=60, check=False
+    )
+
+
+def containers() -> list[tuple[str, str, str, str]]:
+    listed = docker("ps", "-a", "--no-trunc", "--filter", f"label={PROJECT}", "--format", "{{.ID}}")
+    if listed.returncode != 0:
+        raise RuntimeError("docker ps failed")
+    ids = listed.stdout.split()
+    if not ids:
+        return []
+    inspected = docker("inspect", "--format", INSPECT_FORMAT, *ids)
+    rows = []
+    for line in inspected.stdout.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 5:
+            continue
+        project, service, oneoff, status, health = fields
+        if oneoff.lower() == "true":
+            continue
+        rows.append((project, service, status, health))
+    # A container removed between the two reads is simply gone; a failed inspect
+    # with nothing read means Docker itself failed.
+    if inspected.returncode != 0 and not rows:
+        raise RuntimeError("docker inspect failed")
+    return rows
+
+
+def problems(pairs: set[tuple[str, str]]) -> dict[str, str]:
+    seen: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    for project, service, status, health in containers():
+        if (project, service) in pairs:
+            seen.setdefault((project, service), []).append((status, health))
+    found = {}
+    for pair in sorted(pairs):
+        states = seen.get(pair, [])
+        if any(status == "running" and health != "unhealthy" for status, health in states):
+            continue
+        if not states:
+            kind = "missing"
+        elif any(status == "running" for status, _ in states):
+            kind = "unhealthy"
+        elif any(status == "restarting" for status, _ in states):
+            kind = "restarting"
+        else:
+            kind = "stopped"
+        found["/".join(pair)] = kind
+    return found
+
+
+def load_state() -> dict[str, dict]:
+    try:
+        data = json.loads(STATE.read_text())
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        print("homelab-health: state unreadable; starting fresh", file=sys.stderr)
+        return {}
+    stored = data.get("problems") if isinstance(data, dict) else None
+    return stored if isinstance(stored, dict) else {}
+
+
+def save_state(open_problems: dict[str, dict]) -> None:
+    STATE.parent.mkdir(mode=0o700, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=STATE.parent, prefix=".state.")
+    try:
+        with os.fdopen(descriptor, "w") as handle:
+            json.dump({"problems": open_problems}, handle, indent=1, sort_keys=True)
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, STATE)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+
+def send(text: str) -> bool:
+    try:
+        result = subprocess.run([NOTIFY, text], timeout=180, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def check(now: datetime | None = None) -> int:
+    now = now or datetime.now(UTC)
+    found = problems(watched())
+    previous = load_state()
+    current: dict[str, dict] = {}
+    alerts = []
+    for key, kind in found.items():
+        entry = previous.get(key)
+        if entry is None:
+            current[key] = {
+                "kind": kind,
+                "since": now.strftime("%Y-%m-%d %H:%M UTC"),
+                "sent": False,
+            }
+            continue
+        current[key] = {**entry, "kind": kind}
+        if not entry.get("sent"):
+            alerts.append(key)
+    recovered = sorted(
+        key for key, entry in previous.items() if key not in found and entry.get("sent")
+    )
+
+    lines = [
+        f"Home Lab: {key} is {current[key]['kind']} (since {current[key]['since']})."
+        for key in alerts
+    ] + [f"Home Lab: {key} is running again." for key in recovered]
+    delivered = bool(lines) and send("\n".join(lines))
+    if delivered:
+        for key in alerts:
+            current[key]["sent"] = True
+    else:
+        # Unsent problems stay unsent; unsent recoveries keep their record so the
+        # next check tries again.
+        current.update({key: previous[key] for key in recovered})
+    save_state(current)
+    print(
+        f"homelab-health: {len(found)} open, {len(alerts)} new, {len(recovered)} recovered"
+        + ("" if delivered or not lines else ", send failed"),
+        file=sys.stderr,
+    )
+    return 0 if delivered or not lines else 1
+
+
+def main() -> int:
+    if not os.path.ismount(VOLUME):
+        print("homelab-health: data volume locked; nothing to check", file=sys.stderr)
+        return 0
+    try:
+        return check()
+    except Malformed as error:
+        print(f"homelab-health: malformed watch list {error}", file=sys.stderr)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+        print(f"homelab-health: {error}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1221,3 +1221,18 @@ would give the root launcher write access to credentials. The fence instead acce
 when it is a real directory owned by 21000:21000 and group and others have no read or write bit
 (`mode & 0o066 == 0`: 0700, 0710, 0701, 0711). The parent `/srv/factory/logins` is root 0711
 and the credential files keep their own 0600, so a search bit lists or reveals nothing.
+
+**2026-12-03 — A stopped or unhealthy container reaches the phone.** `homelab-health.timer`
+runs a read-only Docker check every 15 minutes over a reviewed `watch.json` plus a node-only
+`watch.local.json` for private applications. A problem is sent only when two checks in a row
+see it, so a deploy (about a minute) does not alert and a real failure arrives within about 30
+minutes; each problem is sent once and its end once. The "since" time is the first check that
+saw the problem, so `missing` has a time too. Leftover containers of a watched service do not
+count as a problem while another container of it runs healthy, and compose one-off containers
+are ignored. The unit loads `token.cred` with `LoadCredentialEncrypted=`, as the other
+notifying units effectively do (directly or through their `credential.conf` drop-ins), because
+the rebuild creates no plaintext token; the brief's `LoadCredential=` path would not exist on a
+rebuilt node. A locked volume makes the script exit quietly instead of a unit `Condition=`,
+because a skipped run can stop `OnUnitActiveSec=` from firing again. The unit runs as root
+without capabilities (root owns the Docker socket) and returns `EPERM` for filtered system
+calls, because the Docker CLI's Go runtime calls `setrlimit` at start.

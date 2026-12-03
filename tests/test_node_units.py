@@ -21,6 +21,7 @@ ALERT_UNITS = {
     "homelab": "homelab.service",
     "dump": "homelab-dump.service",
     "deployer": "homelab-deployer.service",
+    "health": "homelab-health.service",
 }
 
 
@@ -178,7 +179,10 @@ def test_notifier_accepts_only_current_alert_aliases(alias: str, tmp_path: Path)
         assert "unknown alert alias" not in result.stderr
     else:
         assert not journal_unit.exists()
-        expected = f"unknown alert alias: '{alias}' (expected bot, watchdog, homelab or dump)"
+        expected = (
+            f"unknown alert alias: '{alias}' "
+            "(expected bot, watchdog, homelab, dump, deployer or health)"
+        )
         assert expected in result.stderr
 
 
@@ -234,3 +238,31 @@ def test_deployer_units_keep_socket_authorization_and_private_state():
     assert service.get("Service", "StateDirectoryMode") == "0700"
     assert service.get("Service", "ProtectSystem") == "strict"
     assert service.get("Service", "ReadWritePaths") == "/var/lib/homelab-deployer"
+
+
+def test_health_check_units_read_docker_and_alert_on_their_own_failure():
+    service = ConfigParser(interpolation=None, strict=False)
+    service.optionxform = str
+    service.read(UNITS / "homelab-health.service")
+    assert service.get("Unit", "OnFailure") == "homelab-notify@health.service"
+    assert service.get("Service", "Type") == "oneshot"
+    assert service.get("Service", "User") == "root"
+    assert service.get("Service", "ExecStart") == "/usr/local/sbin/homelab-health"
+    assert service.get("Service", "LoadCredentialEncrypted") == (
+        "bot-token:/etc/homelab-telegram-bot/token.cred"
+    )
+    assert service.get("Service", "StateDirectory") == "homelab-health"
+    assert service.get("Service", "StateDirectoryMode") == "0700"
+    assert service.get("Service", "NoNewPrivileges") == "yes"
+    assert service.get("Service", "ProtectSystem") == "strict"
+    assert service.get("Service", "PrivateTmp") == "yes"
+    assert service.get("Service", "CapabilityBoundingSet") == ""
+    assert not service.has_option("Service", "ReadWritePaths")
+    assert service.get("Service", "RestrictAddressFamilies") == "AF_UNIX AF_INET AF_INET6"
+    assert not service.has_section("Install")
+    timer = ConfigParser(interpolation=None)
+    timer.read(UNITS / "homelab-health.timer")
+    assert timer.get("Timer", "OnBootSec") == "5min"
+    assert timer.get("Timer", "OnUnitActiveSec") == "15min"
+    assert timer.get("Timer", "Unit") == "homelab-health.service"
+    assert timer.get("Install", "WantedBy") == "timers.target"

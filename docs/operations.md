@@ -152,6 +152,46 @@ sudo diff -uN /usr/local/sbin/homelab-restore-check node/usr/local/sbin/homelab-
 sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-dump node/usr/local/sbin/homelab-restore-check /usr/local/sbin/
 ```
 
+## Container health alerts
+
+`homelab-health.timer` runs `homelab-health.service` five minutes after boot and every 15
+minutes. The check reads Docker only and reports a watched compose service whose container is
+missing, not running, restarting or unhealthy (`starting` is fine) once two checks in a row see
+it, in one plain message per check; when a reported service is back, one recovery message
+follows. Watched services are `{project: [services]}` in `/etc/homelab-health/watch.json` plus
+the optional node-only `/etc/homelab-health/watch.local.json` (same format, `root:root` `0644`,
+never committed) for the private applications. A malformed file, an unreadable Docker or a
+failed send fails the unit, which alerts as `homelab-notify@health.service`; an unsent problem
+or recovery is retried at the next check. Open problems are in
+`/var/lib/homelab-health/state.json` (`0600`); the "since" time is the first check that saw the
+problem. With the data volume locked the check does nothing.
+
+Install the script, the watch list and the two units as in step 6 of
+[Rebuilding the node](#rebuilding-the-node), after showing each diff, then:
+
+```bash
+sudo systemd-analyze verify /etc/systemd/system/homelab-health.service /etc/systemd/system/homelab-health.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now homelab-health.timer
+sudo systemctl start homelab-health.service
+systemctl status homelab-health.service --no-pager
+sudo systemd-analyze security homelab-health.service --no-pager
+```
+
+To test, stop a watched container and expect one message within 30 minutes; start it and
+expect the recovery message at the next check. Start the service by hand to shorten the wait;
+two starts in a row count as two checks.
+
+```bash
+sudo docker stop deployer-factory-ui-1
+sudo systemctl start homelab-health.service; sudo systemctl start homelab-health.service
+sudo docker start deployer-factory-ui-1
+sudo systemctl start homelab-health.service
+```
+
+To roll back, `sudo systemctl disable --now homelab-health.timer`, then remove the script, the
+units, `/etc/homelab-health` and `/var/lib/homelab-health` and reload units.
+
 ## Rebuilding the node
 
 Recovery is a rebuild from sources. No node backup exists or will be made. Host files come
@@ -375,6 +415,9 @@ SSH accounts work through Tailscale.
    sudo install -m 0644 -o root -g root node/opt/homelab-package-proxy/* /opt/homelab-package-proxy/
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-queue-notice /usr/local/sbin/homelab-queue-notice
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-image-cost-notice /usr/local/sbin/homelab-image-cost-notice
+   sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-health /usr/local/sbin/homelab-health
+   sudo install -d -m 0755 -o root -g root /etc/homelab-health
+   sudo install -m 0644 -o root -g root node/etc/homelab-health/watch.json /etc/homelab-health/watch.json
    sudo install -d -m 0700 -o root -g root /var/lib/homelab-copy
    sudo install -m 0755 -o root -g root node/usr/local/sbin/*.sh /usr/local/sbin/
    sudo install -m 0644 -o root -g root node/opt/homelab-telegram-bot/*.py /opt/homelab-telegram-bot/
@@ -402,6 +445,7 @@ SSH accounts work through Tailscale.
    sudo sshd -t
    sudo systemd-analyze --generators=yes verify /etc/systemd/system/homelab.service /etc/systemd/system/homelab-data.target /etc/systemd/system/homelab-notify@.service /etc/systemd/system/homelab-watchdog.service /etc/systemd/system/homelab-watchdog.timer /etc/systemd/system/homelab-telegram-bot.service /etc/systemd/system/homelab-bot-data-ready.service /etc/systemd/system/homelab-bot-data-released.service /etc/systemd/system/wifi-powersave-off.service /etc/systemd/system/homelab-copy-reminder.service /etc/systemd/system/homelab-copy-reminder.timer /etc/systemd/system/homelab-context-refresh.service /etc/systemd/system/homelab-context-refresh.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-image-cost-notice.service /etc/systemd/system/homelab-image-cost-notice.timer
+   sudo systemd-analyze verify /etc/systemd/system/homelab-health.service /etc/systemd/system/homelab-health.timer
    ```
 
    The context image and its private repository list are set up after Docker and the data
@@ -464,6 +508,9 @@ SSH accounts work through Tailscale.
    questions, a follow-up, a changed topic, an explicit reply to an older answer, and a long
    `/slice` from their phone after the private `context_files` list is configured.
 
+   Recreate the node-only `/etc/homelab-health/watch.local.json` for the private applications
+   (see [Container health alerts](#container-health-alerts)); without it they are not watched.
+
    `--generators=yes` supplies the mount unit from fstab during verification. Vendor units
    may warn about removed directives; resolve failures in the recorded units before proceeding.
 
@@ -478,7 +525,7 @@ SSH accounts work through Tailscale.
    sudo systemctl reload ssh.service
    sudo systemctl disable docker.service docker.socket containerd.service
    sudo systemctl enable --now tailscaled.service chrony.service wifi-powersave-off.service
-   sudo systemctl enable homelab-telegram-bot.service homelab-bot-data-ready.service homelab-watchdog.timer homelab-copy-reminder.timer homelab-context-refresh.service homelab-context-refresh.timer homelab-image-cost-notice.timer homelab-dump.timer
+   sudo systemctl enable homelab-telegram-bot.service homelab-bot-data-ready.service homelab-watchdog.timer homelab-copy-reminder.timer homelab-context-refresh.service homelab-context-refresh.timer homelab-image-cost-notice.timer homelab-dump.timer homelab-health.timer
    sudo ufw default deny incoming
    sudo ufw default allow outgoing
    sudo ufw default deny routed
@@ -1140,6 +1187,7 @@ The `.d` rows cover each unit's drop-in directory.
 | `node/etc/homelab-deployer/` | `0755` | `0644` |
 | `node/etc/homelab-launcher/` | `0755` | `0644` |
 | `node/etc/homelab-task/` | `0755` | `0644` |
+| `node/etc/homelab-health/` | `0755` | `0644` |
 | `node/opt/homelab-telegram-bot/` | `0755` | `0644` |
 | `node/opt/homelab-context/` | `0755` | `0644` |
 | `node/opt/homelab-task/` | `0755` | `0644` |

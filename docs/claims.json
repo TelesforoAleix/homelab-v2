@@ -317,8 +317,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      860,
-      860
+      907,
+      907
      ]
     },
     {
@@ -342,8 +342,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      859,
-      859
+      906,
+      906
      ]
     },
     {
@@ -367,8 +367,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      861,
-      861
+      908,
+      908
      ]
     },
     {
@@ -392,8 +392,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      862,
-      862
+      909,
+      909
      ]
     },
     {
@@ -3908,8 +3908,8 @@
    "id": "ops-rebuild-pull",
    "doc": "docs/operations.md",
    "doc_lines": [
-    164,
-    165
+    204,
+    205
    ],
    "text": "The stack unit builds the checked-out code with compose up --build.",
    "sources": [
@@ -3926,8 +3926,8 @@
    "id": "ops-rebuild-crypttab",
    "doc": "docs/operations.md",
    "doc_lines": [
-    222,
-    226
+    262,
+    266
    ],
    "text": "The managed crypttab and fstab entries register both volumes with noauto.",
    "sources": [
@@ -3951,8 +3951,8 @@
    "id": "ops-runtime-disabled",
    "doc": "docs/operations.md",
    "doc_lines": [
-    258,
-    258
+    298,
+    298
    ],
    "text": "The docker.service, docker.socket and containerd.service drop-ins refuse to start unless /srv/homelab and /srv/homelab-bulk are both mount points.",
    "sources": [
@@ -3983,8 +3983,8 @@
    "id": "ops-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    472,
-    473
+    519,
+    520
    ],
    "text": "ufw allows tailscale0 and 41641/udp on Wi-Fi, and DOCKER-USER drops inbound traffic from wlp1s0 and eno1.",
    "sources": [
@@ -4015,8 +4015,8 @@
    "id": "ops-console-timeout",
    "doc": "docs/operations.md",
    "doc_lines": [
-    501,
-    501
+    548,
+    548
    ],
    "text": "Console shells set a read-only TMOUT of 900 seconds.",
    "sources": [
@@ -4033,8 +4033,8 @@
    "id": "ops-bot-token-tpm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    602,
-    602
+    649,
+    649
    ],
    "text": "The bot, notifier and watchdog load token.cred as the bot-token credential, which is sealed to the TPM2 without PCR binding.",
    "sources": [
@@ -4065,8 +4065,8 @@
    "id": "ops-secrets-litellm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    569,
-    570
+    616,
+    617
    ],
    "text": "Both gateway key files are Compose secrets listed only on the LiteLLM service, whose entrypoint reads them at startup.",
    "sources": [
@@ -4111,8 +4111,8 @@
    "id": "ops-mac-urls",
    "doc": "docs/operations.md",
    "doc_lines": [
-    564,
-    566
+    611,
+    613
    ],
    "text": "Unset Mac URLs default to a closed loopback endpoint.",
    "sources": [
@@ -4136,8 +4136,8 @@
    "id": "ops-env-paths",
    "doc": "docs/operations.md",
    "doc_lines": [
-    563,
-    563
+    610,
+    610
    ],
    "text": "Compose substitutes HOMELAB_DB_PASSWORD and the brain, corpus, Postgres and models paths, which .env.example lists for the .env file Compose reads.",
    "sources": [
@@ -4182,8 +4182,8 @@
    "id": "ops-embed-large-uid",
    "doc": "docs/operations.md",
    "doc_lines": [
-    731,
-    731
+    778,
+    778
    ],
    "text": "llama-embed-large runs as 10001:10001 and downloads Qwen3-Embedding-4B Q8_0 into the models/embed-large directory.",
    "sources": [
@@ -4207,8 +4207,8 @@
    "id": "ops-ingest-collection",
    "doc": "docs/operations.md",
    "doc_lines": [
-    751,
-    751
+    798,
+    798
    ],
    "text": "The active collection defaults to about_aleix and can be brain.",
    "sources": [
@@ -4225,8 +4225,8 @@
    "id": "ops-watchdog",
    "doc": "docs/operations.md",
    "doc_lines": [
-    776,
-    776
+    823,
+    823
    ],
    "text": "The watchdog timer runs 90 seconds after boot.",
    "sources": [
@@ -4243,8 +4243,8 @@
    "id": "ops-runs-roles",
    "doc": "docs/operations.md",
    "doc_lines": [
-    812,
-    812
+    859,
+    859
    ],
    "text": "The api service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -4268,8 +4268,8 @@
    "id": "ops-runkeys-mount",
    "doc": "docs/operations.md",
    "doc_lines": [
-    815,
-    815
+    862,
+    862
    ],
    "text": "Only the api mounts /etc/homelab/run-keys.json read-only.",
    "sources": [
@@ -4286,8 +4286,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1444,
-    1446
+    1492,
+    1494
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4325,8 +4325,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1452,
-    1454
+    1500,
+    1502
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4350,8 +4350,8 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1456,
-    1456
+    1504,
+    1504
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
@@ -4368,8 +4368,8 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1468,
-    1468
+    1516,
+    1516
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
@@ -4386,8 +4386,8 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1469,
-    1470
+    1517,
+    1518
    ],
    "text": "A daily persistent timer reminds through the notifier when the copy is more than seven days old or missing.",
    "sources": [
@@ -4411,8 +4411,8 @@
    "id": "ops-manage-routes",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1521,
-    1521
+    1569,
+    1569
    ],
    "text": "The api serves /v1/manage/routes and /v1/manage/providers.",
    "sources": [
@@ -4436,8 +4436,8 @@
    "id": "ops-manage-providers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1532,
-    1533
+    1580,
+    1581
    ],
    "text": "Local provider checks call /models with a two-second timeout and cache the state for 30 seconds.",
    "sources": [
@@ -4461,8 +4461,8 @@
    "id": "ops-manage-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1534,
-    1534
+    1582,
+    1582
    ],
    "text": "documents() computes version as the SHA-256 digest of raw route table bytes.",
    "sources": [
@@ -4579,30 +4579,30 @@
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1138,
-    1138
+    1185,
+    1185
    ],
    "text": "The sudoers file is validated with visudo and installed with mode 0440, the file mode the installed-modes table gives for node/etc/sudoers.d.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      363,
-      364
+      403,
+      404
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      1121,
-      1122
+      1168,
+      1169
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      1138,
-      1138
+      1185,
+      1185
      ]
     }
    ]
@@ -4611,16 +4611,16 @@
    "id": "ops-mode-ssh",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1125,
-    1125
+    1172,
+    1172
    ],
    "text": "The SSH hardening file is installed with mode 0600.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      355,
-      355
+      395,
+      395
      ]
     }
    ]
@@ -4629,16 +4629,16 @@
    "id": "ops-mode-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1126,
-    1126
+    1173,
+    1173
    ],
    "text": "The ufw files are installed with mode 0640.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      357,
-      357
+      397,
+      397
      ]
     }
    ]
@@ -4647,23 +4647,23 @@
    "id": "ops-mode-polkit",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1139,
-    1139
+    1186,
+    1186
    ],
    "text": "rules.d is root:polkitd 0750 and the rule 0644.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      354,
-      354
+      394,
+      394
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      388,
-      388
+      431,
+      431
      ]
     }
    ]
@@ -4672,16 +4672,16 @@
    "id": "ops-mode-sbin",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1151,
-    1151
+    1199,
+    1199
    ],
    "text": "Scripts in /usr/local/sbin are installed 0755.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      379,
-      379
+      422,
+      422
      ]
     }
    ]
@@ -4690,16 +4690,16 @@
    "id": "ops-mode-units",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1131,
-    1131
+    1178,
+    1178
    ],
    "text": "Units are installed 0644.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      389,
-      389
+      432,
+      432
      ]
     }
    ]
@@ -4708,16 +4708,16 @@
    "id": "ops-mode-bot",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1143,
-    1143
+    1191,
+    1191
    ],
    "text": "Bot Python files are installed 0644.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      380,
-      380
+      423,
+      423
      ]
     }
    ]
@@ -5048,11 +5048,118 @@
    ]
   },
   {
+   "id": "health-check-schedule",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    157,
+    158
+   ],
+   "text": "homelab-health.timer runs homelab-health.service five minutes after boot and every 15 minutes, and the check reads Docker only.",
+   "sources": [
+    {
+     "path": "node/etc/systemd/system/homelab-health.timer",
+     "lines": [
+      11,
+      13
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      69,
+      76
+     ]
+    }
+   ]
+  },
+  {
+   "id": "health-check-problems",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    158,
+    161
+   ],
+   "text": "A watched service is reported when its container is missing, not running, restarting or unhealthy (starting is fine), once two checks in a row see it, in one message per check, followed by one recovery message when it is back.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      99,
+      111
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      155,
+      174
+     ]
+    }
+   ]
+  },
+  {
+   "id": "health-check-watch-list",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    161,
+    163
+   ],
+   "text": "Watched services come from /etc/homelab-health/watch.json plus the optional /etc/homelab-health/watch.local.json.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      18,
+      19
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      53,
+      60
+     ]
+    }
+   ]
+  },
+  {
+   "id": "health-check-failure-alert",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    163,
+    165
+   ],
+   "text": "A failed send fails the unit, which alerts through homelab-notify@health.service, mapped to homelab-health.service; unsent problems and recoveries are retried at the next check.",
+   "sources": [
+    {
+     "path": "node/etc/systemd/system/homelab-health.service",
+     "lines": [
+      15,
+      15
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-notify.sh",
+     "lines": [
+      91,
+      91
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      175,
+      188
+     ]
+    }
+   ]
+  },
+  {
    "id": "ops-runs-service-role-env",
    "doc": "docs/operations.md",
    "doc_lines": [
-    812,
-    812
+    859,
+    859
    ],
    "text": "The runs service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -5069,8 +5176,8 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1456,
-    1456
+    1504,
+    1504
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
@@ -5087,8 +5194,8 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1456,
-    1456
+    1504,
+    1504
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
@@ -5112,8 +5219,8 @@
    "id": "ops-manage-table-path",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1534,
-    1534
+    1582,
+    1582
    ],
    "text": "The route table the management documents hash is config/litellm.yaml (TABLE).",
    "sources": [
@@ -5130,8 +5237,8 @@
    "id": "ops-launcher-recover-unfinished",
    "doc": "docs/operations.md",
    "doc_lines": [
-    978,
-    980
+    1025,
+    1027
    ],
    "text": "task-recover asks Docker only about launcher records whose exit code is still null, and removes no record.",
    "sources": [
@@ -5148,8 +5255,8 @@
    "id": "ops-fence-login-mode",
    "doc": "docs/operations.md",
    "doc_lines": [
-    884,
-    888
+    931,
+    935
    ],
    "text": "The fence accepts a login folder only as a real directory owned by 21000:21000 with mode 0700, 0710, 0701 or 0711.",
    "sources": [
