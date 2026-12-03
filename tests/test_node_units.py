@@ -305,7 +305,6 @@ def test_offsite_units_stream_with_private_state_and_read_only_inputs():
         "ProtectHostname",
         "RestrictNamespaces",
         "RestrictRealtime",
-        "RestrictSUIDSGID",
         "LockPersonality",
         "MemoryDenyWriteExecute",
         "RestrictAddressFamilies",
@@ -314,6 +313,7 @@ def test_offsite_units_stream_with_private_state_and_read_only_inputs():
         "SystemCallErrorNumber",
     ]:
         assert service.get("Service", key) == health.get("Service", key)
+    assert not service.has_option("Service", "RestrictSUIDSGID")
     # Originals and the bot inbox can belong to unprivileged application users.
     assert service.get("Service", "CapabilityBoundingSet") == "CAP_DAC_READ_SEARCH"
     assert not service.has_section("Install")

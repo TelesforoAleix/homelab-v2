@@ -461,7 +461,7 @@ def test_minute_copy_preserves_encryption_and_workflow_files():
     root = SCRIPT.parents[1]
     expected = {
         "node/usr/local/sbin/homelab-copy": (
-            "d4f5d199fc12eeb458250f8107f0ad4d1dddf461fb74b439fe9b271bcd04234b"
+            "99f87c2c1ed706061620ed4d4fb2ab5178f2e642f1ac1d12ac7a8065060a4d46"
         ),
         ".github/workflows/ci.yml": (
             "95df5dc11c35aee392ca3df0ebb5dada391753fa429d9bde16b8f3f3e35ae5bc"

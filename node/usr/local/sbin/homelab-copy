@@ -128,7 +128,8 @@ def configure_offsite():
                 "[r2]\ntype = s3\nprovider = Cloudflare\nregion = auto\nenv_auth = false\n"
                 f"access_key_id = {access}\nsecret_access_key = {secret}\n"
                 f"endpoint = https://{account}.r2.cloudflarestorage.com\n"
-                "no_check_bucket = true\n\n"
+                "no_check_bucket = true\n"
+                "no_head = true\n\n"
                 f"[offsite]\ntype = alias\nremote = r2:{bucket}\n"
             )
             handle.flush()

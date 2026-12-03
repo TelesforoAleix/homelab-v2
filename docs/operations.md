@@ -446,10 +446,23 @@ SSH accounts work through Tailscale.
    sudo systemd-analyze --generators=yes verify /etc/systemd/system/homelab.service /etc/systemd/system/homelab-data.target /etc/systemd/system/homelab-notify@.service /etc/systemd/system/homelab-watchdog.service /etc/systemd/system/homelab-watchdog.timer /etc/systemd/system/homelab-telegram-bot.service /etc/systemd/system/homelab-bot-data-ready.service /etc/systemd/system/homelab-bot-data-released.service /etc/systemd/system/wifi-powersave-off.service /etc/systemd/system/homelab-copy-reminder.service /etc/systemd/system/homelab-copy-reminder.timer /etc/systemd/system/homelab-context-refresh.service /etc/systemd/system/homelab-context-refresh.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-image-cost-notice.service /etc/systemd/system/homelab-image-cost-notice.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-health.service /etc/systemd/system/homelab-health.timer
+   sudo rm -f /etc/systemd/system/homelab-offsite.service.d/hotfix-tar.conf
    sudo systemd-analyze verify /etc/systemd/system/homelab-offsite.service /etc/systemd/system/homelab-offsite.timer
+   sudo systemctl daemon-reload
    ```
 
-   Install `rclone` from Ubuntu's archive (`sudo apt install rclone`), then follow
+   Install the pinned official rclone release (the version check must show v1.76.0):
+
+   ```bash
+   wget https://github.com/rclone/rclone/releases/download/v1.76.0/rclone-v1.76.0-linux-amd64.deb
+   wget https://github.com/rclone/rclone/releases/download/v1.76.0/SHA256SUMS
+   grep '  rclone-v1.76.0-linux-amd64.deb$' SHA256SUMS | sha256sum -c -
+   sudo apt install ./rclone-v1.76.0-linux-amd64.deb
+   sudo apt-mark hold rclone
+   rclone version
+   ```
+
+   Then follow
    [Nightly originals copy to R2](#nightly-originals-copy-to-r2) to configure and verify the
    first upload and its failure alert before starting the enabled offsite timer.
 
@@ -1508,31 +1521,43 @@ this is not a transactional snapshot.
 
 The owner creates an R2 bucket with object lifecycle deletion after 30 days and a bucket
 lock keeping objects for 30 days, and an API token with object read/write on that bucket
-only. The node uses Ubuntu's archive `rclone` (1.60.1 supports this streaming path).
+only. The archive is currently about 1.2 GB. Ubuntu rclone 1.60.1 fails multipart
+uploads to R2 on a versioned HEAD request; use the official v1.76.0 release, pinned and
+held below. Update it manually in the same form, checking the release SHA256SUMS and
+changing the version pin and hold deliberately.
 `configure-offsite` writes `/etc/homelab-copy/rclone.conf`, `root:root` `0600`, in a
-`root:root` `0700` directory. It contains a Cloudflare S3 remote and a bucket alias
-`offsite:` with `no_check_bucket = true`, avoiding bucket creation/permission checks.
+`root:root` `0700` directory. Its Cloudflare S3 remote sets `no_check_bucket = true`,
+avoiding bucket creation/permission checks, and the `offsite:` alias selects the bucket.
+`no_head = true` avoids the post-upload HEAD request for single-part uploads.
 The secret is entered with hidden input and never printed or passed through arguments,
 another unit's environment or the journal. Both rclone commands receive this file through
 `--config`; their output is suppressed except for the size JSON consumed in memory.
 The service has read-only access to the configuration and data volume, write access to
 `/var/lib/homelab-copy`, and only `CAP_DAC_READ_SEARCH` to read application-owned originals
-and the private bot inbox; the remaining sandbox follows the health-check service.
+and the private bot inbox; the remaining sandbox follows the health-check service except
+`RestrictSUIDSGID`, which makes tar stat fail with ENOSYS.
 
 After merge, update the node checkout with `git pull --ff-only`. Back up installed files
 and show each installed-file diff before copying, following [Host files](host-files.md).
 For the two new units compare against `/dev/null` if absent. Install only these files:
 
 ```bash
-sudo apt install rclone
+wget https://github.com/rclone/rclone/releases/download/v1.76.0/rclone-v1.76.0-linux-amd64.deb
+wget https://github.com/rclone/rclone/releases/download/v1.76.0/SHA256SUMS
+grep '  rclone-v1.76.0-linux-amd64.deb$' SHA256SUMS | sha256sum -c -
+sudo apt install ./rclone-v1.76.0-linux-amd64.deb
+sudo apt-mark hold rclone
+rclone version
 sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-copy node/usr/local/sbin/homelab-notify.sh /usr/local/sbin/
 sudo install -m 0644 -o root -g root node/etc/systemd/system/homelab-offsite.service node/etc/systemd/system/homelab-offsite.timer /etc/systemd/system/
+sudo rm -f /etc/systemd/system/homelab-offsite.service.d/hotfix-tar.conf
 sudo systemd-analyze verify /etc/systemd/system/homelab-offsite.service /etc/systemd/system/homelab-offsite.timer
 sudo systemctl daemon-reload
 ```
 
-The owner runs `sudo homelab-copy configure-offsite` in their own terminal, entering the
-account id, access key id, hidden secret and bucket name. The orchestrator then runs:
+`rclone version` must show v1.76.0. The owner runs `sudo homelab-copy configure-offsite`
+in their own terminal, entering the account id, access key id, hidden secret and bucket name.
+The orchestrator then runs:
 
 ```bash
 sudo systemctl start homelab-offsite.service
