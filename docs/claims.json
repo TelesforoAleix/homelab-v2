@@ -4286,8 +4286,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1438,
-    1440
+    1444,
+    1446
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4325,8 +4325,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1446,
-    1448
+    1452,
+    1454
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4350,8 +4350,8 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1450,
-    1450
+    1456,
+    1456
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
@@ -4368,8 +4368,8 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1462,
-    1462
+    1468,
+    1468
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
@@ -4386,8 +4386,8 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1463,
-    1464
+    1469,
+    1470
    ],
    "text": "A daily persistent timer reminds through the notifier when the copy is more than seven days old or missing.",
    "sources": [
@@ -4411,8 +4411,8 @@
    "id": "ops-manage-routes",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1515,
-    1515
+    1521,
+    1521
    ],
    "text": "The api serves /v1/manage/routes and /v1/manage/providers.",
    "sources": [
@@ -4436,8 +4436,8 @@
    "id": "ops-manage-providers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1526,
-    1527
+    1532,
+    1533
    ],
    "text": "Local provider checks call /models with a two-second timeout and cache the state for 30 seconds.",
    "sources": [
@@ -4461,8 +4461,8 @@
    "id": "ops-manage-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1528,
-    1528
+    1534,
+    1534
    ],
    "text": "documents() computes version as the SHA-256 digest of raw route table bytes.",
    "sources": [
@@ -4579,8 +4579,8 @@
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1132,
-    1132
+    1138,
+    1138
    ],
    "text": "The sudoers file is validated with visudo and installed with mode 0440, the file mode the installed-modes table gives for node/etc/sudoers.d.",
    "sources": [
@@ -4594,15 +4594,15 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      1115,
-      1116
+      1121,
+      1122
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      1132,
-      1132
+      1138,
+      1138
      ]
     }
    ]
@@ -4611,8 +4611,8 @@
    "id": "ops-mode-ssh",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1119,
-    1119
+    1125,
+    1125
    ],
    "text": "The SSH hardening file is installed with mode 0600.",
    "sources": [
@@ -4629,8 +4629,8 @@
    "id": "ops-mode-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1120,
-    1120
+    1126,
+    1126
    ],
    "text": "The ufw files are installed with mode 0640.",
    "sources": [
@@ -4647,8 +4647,8 @@
    "id": "ops-mode-polkit",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1133,
-    1133
+    1139,
+    1139
    ],
    "text": "rules.d is root:polkitd 0750 and the rule 0644.",
    "sources": [
@@ -4672,8 +4672,8 @@
    "id": "ops-mode-sbin",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1145,
-    1145
+    1151,
+    1151
    ],
    "text": "Scripts in /usr/local/sbin are installed 0755.",
    "sources": [
@@ -4690,8 +4690,8 @@
    "id": "ops-mode-units",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1125,
-    1125
+    1131,
+    1131
    ],
    "text": "Units are installed 0644.",
    "sources": [
@@ -4708,8 +4708,8 @@
    "id": "ops-mode-bot",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1137,
-    1137
+    1143,
+    1143
    ],
    "text": "Bot Python files are installed 0644.",
    "sources": [
@@ -5069,8 +5069,8 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1450,
-    1450
+    1456,
+    1456
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
@@ -5087,8 +5087,8 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1450,
-    1450
+    1456,
+    1456
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
@@ -5112,8 +5112,8 @@
    "id": "ops-manage-table-path",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1528,
-    1528
+    1534,
+    1534
    ],
    "text": "The route table the management documents hash is config/litellm.yaml (TABLE).",
    "sources": [
@@ -5122,6 +5122,42 @@
      "lines": [
       16,
       16
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ops-launcher-recover-unfinished",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    978,
+    980
+   ],
+   "text": "task-recover asks Docker only about launcher records whose exit code is still null, and removes no record.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-launcher",
+     "lines": [
+      965,
+      972
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ops-fence-login-mode",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    884,
+    888
+   ],
+   "text": "The fence accepts a login folder only as a real directory owned by 21000:21000 with mode 0700, 0710, 0701 or 0711.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-fence",
+     "lines": [
+      74,
+      79
      ]
     }
    ]

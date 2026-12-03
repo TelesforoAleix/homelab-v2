@@ -382,6 +382,27 @@ def test_task_forces_cleanup_on_failure(task_env, monkeypatch, failure):
     assert not task_env.service.active
 
 
+def test_task_recover_asks_docker_only_about_unfinished_records(env, monkeypatch):
+    uid = os.getuid()
+    for index in range(500):
+        name = f"homelab-fence-run-done-{index}"
+        env.service.write_record(
+            f"done-{index}", {"profile": "cli-run", "name": name, "uid": uid, "exit_code": 0}
+        )
+    unfinished = "homelab-launcher-task-live"
+    env.service.write_record(
+        "live", {"profile": "task", "name": unfinished, "uid": uid, "exit_code": None}
+    )
+    asked, calls = [], []
+    monkeypatch.setattr(env.service, "container_exists", lambda name: asked.append(name) or True)
+    monkeypatch.setattr(env.service, "docker", lambda *args: calls.append(args))
+    assert env.service.execute(uid, {"op": "task-recover"}, []) == {"ok": True}
+    assert asked == [unfinished]
+    assert calls == [("rm", "-f", unfinished)]
+    # Records stay: run ids remain single-use until reboot.
+    assert len(list(env.state.glob("*.json"))) == 501
+
+
 def test_task_metadata_cannot_widen_boundary(monkeypatch):
     for key in ("image", "limits", "user", "tmpfs", "shapes", "timeout"):
         profiles = copy.deepcopy(PROFILES)

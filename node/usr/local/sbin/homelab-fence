@@ -73,8 +73,10 @@ def docker_arguments(tool, *, repo=None, run=None, command=(), login=False, read
         raise ValueError('unknown tool')
     credentials = real_directory(LOGIN_ROOT / tool)
     info = credentials.stat()
-    if (stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != UID or info.st_gid != GID):
-        raise ValueError('login directory must be owned by 21000:21000 with mode 0700')
+    # Group and others may hold only the search bit: no read or write (mode & 0o066 == 0).
+    if (stat.S_IMODE(info.st_mode) not in (0o700, 0o710, 0o701, 0o711)
+            or info.st_uid != UID or info.st_gid != GID):
+        raise ValueError('login directory must be owned by 21000:21000 with mode 0700 or 0711')
     args = [*sealed_arguments(NETWORK), '--mount', f'type=bind,src={credentials},dst=/login']
     if container_name:
         if not re.fullmatch(r'factory-session-turn-[0-9]+', container_name):

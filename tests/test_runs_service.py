@@ -330,6 +330,7 @@ def test_compose_disables_runs_and_preserves_ownership_boundary():
     assert service["cap_drop"] == ["ALL"]
     assert service["read_only"] is True
     assert "ports" not in service
+    assert service["restart"] == "unless-stopped"
     assert service["healthcheck"]["test"][-1] == "--healthcheck"
     mounts = {mount["target"]: mount for mount in service["volumes"]}
     assert mounts["/srv/homelab/task-work"]["read_only"] is True
@@ -481,7 +482,7 @@ def test_recovery_removes_launcher_containers_before_recording_interruptions(tmp
 
     calls = []
     monkeypatch.setattr(runner, "WORK", tmp_path)
-    monkeypatch.setattr(runner.launcher, "request", lambda r: calls.append(r["op"]))
+    monkeypatch.setattr(runner.launcher, "request", lambda r, **_: calls.append(r["op"]))
     monkeypatch.setattr(runner, "database", lambda: contextmanager(lambda: iter([None]))())
     monkeypatch.setattr(slices, "recover", lambda _: calls.append("interrupt") or 1)
     monkeypatch.setattr(runner, "store", lambda *a: calls.append("tickets") or 0)

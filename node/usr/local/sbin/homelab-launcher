@@ -962,6 +962,10 @@ class Launcher:
                     if raw["uid"] != uid:
                         continue
                     record = self.read_record(uid, path.stem)
+                # A set exit_code means the run ended and its container is gone or ends
+                # with --rm. Records stay to keep run ids single-use; only Docker is skipped.
+                if record["exit_code"] is not None:
+                    continue
                 if record["profile"] in ("task", "cli-run", "bundle", "usage") and self.is_current(
                     path.stem, record
                 ):

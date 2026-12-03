@@ -1204,3 +1204,20 @@ The reverse direction reports `request-property-became-required` on `POST /v1/ru
 `POST /v1/runs/{run_id}/messages`, declared in `contracts/run-api/breaks.json` by
 `factory-contracts declare-break`; CI's contract step moves to Factory commit `5823422b` and
 passes `--breaks`.
+
+**2026-12-03 — The run path recovers by itself.** On 2026-11-20 `runs` stopped at start:
+`task-recover` asked Docker about each of 2,542 launcher records, took about 33 s, and the
+30-second client timeout failed `recover()`; `restart: "no"` kept it down. `task-recover` now
+skips a record whose `exit_code` is set: that run has ended, and every launcher container
+carries `--rm`, so its container is gone or removes itself when it ends. Records with a null
+`exit_code` are still checked and removed as before. No record is deleted, because records keep
+run ids single-use until reboot; the cost was the Docker call per record, not the files.
+`recover()` gives `task-recover` 300 seconds; other launcher calls keep 30. `runs` now has
+`restart: unless-stopped`, like the other long-running services. Separately, on 2026-11-21 a
+Claude run changed the Claude login folder to 0711 and the fence refused every later run. A
+repair by `chmod` was considered and rejected: the fence check runs inside the launcher, whose
+`ProtectSystem=strict` sandbox has no write access to `/srv/factory/logins`, and widening it
+would give the root launcher write access to credentials. The fence instead accepts the folder
+when it is a real directory owned by 21000:21000 and group and others have no read or write bit
+(`mode & 0o066 == 0`: 0700, 0710, 0701, 0711). The parent `/srv/factory/logins` is root 0711
+and the credential files keep their own 0600, so a search bit lists or reveals nothing.

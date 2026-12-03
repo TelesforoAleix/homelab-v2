@@ -126,6 +126,20 @@ def test_login_metadata_refused(folders, field, value):
         invocation(folders)
 
 
+@pytest.mark.parametrize("mode", [0o700, 0o711])
+def test_login_mode_without_group_or_other_read_write_accepted(folders, mode):
+    folders[2].st_mode = 0o40000 | mode
+    args = invocation(folders)
+    assert f"type=bind,src={fence.LOGIN_ROOT / 'codex'},dst=/login" in args
+
+
+@pytest.mark.parametrize("mode", [0o750, 0o740, 0o720, 0o702, 0o704])
+def test_login_mode_with_group_or_other_read_write_refused(folders, mode):
+    folders[2].st_mode = 0o40000 | mode
+    with pytest.raises(ValueError, match="login directory"):
+        invocation(folders)
+
+
 def test_missing_or_linked_login_refused(folders):
     path = fence.LOGIN_ROOT / "codex"
     path.rmdir()

@@ -41,6 +41,7 @@ DENY_CANARY = "homelab-deny-canary-7f3e"
 
 POLL_SECONDS = 30
 GIT_SECONDS = 600
+RECOVER_TIMEOUT = 300
 CHECK_OUTPUT_BYTES = 16 * 1024
 COMMIT_MESSAGE = ".task-commit-message"
 REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
@@ -675,7 +676,8 @@ def notify(task, status, reason):
 
 
 def recover():
-    launcher.request({"op": "task-recover"})
+    # The launcher asks Docker about each unfinished record; allow for a slow daemon.
+    launcher.request({"op": "task-recover"}, timeout=RECOVER_TIMEOUT)
     from homelab.tasks import slices
 
     with database() as session:
