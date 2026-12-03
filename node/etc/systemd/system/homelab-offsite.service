@@ -38,7 +38,7 @@ ProtectClock=yes
 ProtectHostname=yes
 RestrictNamespaces=yes
 RestrictRealtime=yes
-RestrictSUIDSGID=yes
+# RestrictSUIDSGID makes tar stat fail with ENOSYS.
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 

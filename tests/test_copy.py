@@ -432,7 +432,7 @@ def test_configure_offsite_private_atomic_configuration(tmp_path, monkeypatch, c
     assert "provider = Cloudflare" in content
     assert f"secret_access_key = {secret}" in content
     assert f"endpoint = https://{'a' * 32}.r2.cloudflarestorage.com" in content
-    assert "no_check_bucket = true" in content
+    assert "no_check_bucket = true\nno_head = true" in content
     assert "[offsite]\ntype = alias\nremote = r2:test-bucket" in content
     output = capsys.readouterr()
     assert secret not in output.out + output.err

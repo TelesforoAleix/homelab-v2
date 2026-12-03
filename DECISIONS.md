@@ -1259,3 +1259,8 @@ R2 or SD card. The Mac `/backup` workflow, archive contents, encryption and stat
 the same; the node still cannot decrypt. Restore fetches an archive to the Mac before the
 existing age extraction. Host installation and the runtime wrong-bucket alert test wait for
 merge and owner review; no node credentials or retention rules are managed from this tree.
+
+**2026-12-03 — Pin the official rclone release for R2.** Ubuntu rclone 1.60.1 fails
+multipart uploads against R2, so the node uses the official v1.76.0 release, pinned and
+held. `RestrictSUIDSGID` is off for the copy unit only because it makes tar stat fail
+with ENOSYS.
