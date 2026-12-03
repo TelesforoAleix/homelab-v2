@@ -103,7 +103,7 @@ run tables with the run-api usage counters, `homelab_image_costs`, `homelab_vide
 worker applies Procrastinate's schema and the task schema before it starts. Factory keeps its
 own database in the same cluster, so the daily dump covers both. Derived data is rebuilt from
 sources; irreplaceable inputs live under `/srv/homelab/<project>-data/originals/` and are
-copied weekly.
+copied nightly to Cloudflare R2, with an additional on-demand encrypted SD card copy.
 
 ## Where it runs
 

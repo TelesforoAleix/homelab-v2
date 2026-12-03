@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Home Lab originals copy
+
+[Timer]
+OnCalendar=*-*-* 01:00:00 UTC
+Persistent=true
+Unit=homelab-offsite.service
+
+[Install]
+WantedBy=timers.target

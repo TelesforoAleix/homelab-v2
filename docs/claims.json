@@ -317,8 +317,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      907,
-      907
+      913,
+      913
      ]
     },
     {
@@ -342,8 +342,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      906,
-      906
+      912,
+      912
      ]
     },
     {
@@ -367,8 +367,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      908,
-      908
+      914,
+      914
      ]
     },
     {
@@ -392,8 +392,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      909,
-      909
+      915,
+      915
      ]
     },
     {
@@ -3983,8 +3983,8 @@
    "id": "ops-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    519,
-    520
+    524,
+    525
    ],
    "text": "ufw allows tailscale0 and 41641/udp on Wi-Fi, and DOCKER-USER drops inbound traffic from wlp1s0 and eno1.",
    "sources": [
@@ -4015,8 +4015,8 @@
    "id": "ops-console-timeout",
    "doc": "docs/operations.md",
    "doc_lines": [
-    548,
-    548
+    554,
+    554
    ],
    "text": "Console shells set a read-only TMOUT of 900 seconds.",
    "sources": [
@@ -4033,8 +4033,8 @@
    "id": "ops-bot-token-tpm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    649,
-    649
+    655,
+    655
    ],
    "text": "The bot, notifier and watchdog load token.cred as the bot-token credential, which is sealed to the TPM2 without PCR binding.",
    "sources": [
@@ -4065,8 +4065,8 @@
    "id": "ops-secrets-litellm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    616,
-    617
+    622,
+    623
    ],
    "text": "Both gateway key files are Compose secrets listed only on the LiteLLM service, whose entrypoint reads them at startup.",
    "sources": [
@@ -4111,8 +4111,8 @@
    "id": "ops-mac-urls",
    "doc": "docs/operations.md",
    "doc_lines": [
-    611,
-    613
+    617,
+    619
    ],
    "text": "Unset Mac URLs default to a closed loopback endpoint.",
    "sources": [
@@ -4136,8 +4136,8 @@
    "id": "ops-env-paths",
    "doc": "docs/operations.md",
    "doc_lines": [
-    610,
-    610
+    616,
+    616
    ],
    "text": "Compose substitutes HOMELAB_DB_PASSWORD and the brain, corpus, Postgres and models paths, which .env.example lists for the .env file Compose reads.",
    "sources": [
@@ -4182,8 +4182,8 @@
    "id": "ops-embed-large-uid",
    "doc": "docs/operations.md",
    "doc_lines": [
-    778,
-    778
+    784,
+    784
    ],
    "text": "llama-embed-large runs as 10001:10001 and downloads Qwen3-Embedding-4B Q8_0 into the models/embed-large directory.",
    "sources": [
@@ -4207,8 +4207,8 @@
    "id": "ops-ingest-collection",
    "doc": "docs/operations.md",
    "doc_lines": [
-    798,
-    798
+    804,
+    804
    ],
    "text": "The active collection defaults to about_aleix and can be brain.",
    "sources": [
@@ -4225,8 +4225,8 @@
    "id": "ops-watchdog",
    "doc": "docs/operations.md",
    "doc_lines": [
-    823,
-    823
+    829,
+    829
    ],
    "text": "The watchdog timer runs 90 seconds after boot.",
    "sources": [
@@ -4243,8 +4243,8 @@
    "id": "ops-runs-roles",
    "doc": "docs/operations.md",
    "doc_lines": [
-    859,
-    859
+    865,
+    865
    ],
    "text": "The api service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -4268,8 +4268,8 @@
    "id": "ops-runkeys-mount",
    "doc": "docs/operations.md",
    "doc_lines": [
-    862,
-    862
+    868,
+    868
    ],
    "text": "Only the api mounts /etc/homelab/run-keys.json read-only.",
    "sources": [
@@ -4286,8 +4286,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1492,
-    1494
+    1582,
+    1584
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4325,8 +4325,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1500,
-    1502
+    1590,
+    1592
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4350,16 +4350,16 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1504,
-    1504
+    1594,
+    1594
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      20,
-      24
+      26,
+      30
      ]
     }
    ]
@@ -4368,16 +4368,16 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1516,
-    1516
+    1606,
+    1606
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      14,
-      14
+      19,
+      19
      ]
     }
    ]
@@ -4386,10 +4386,10 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1517,
-    1518
+    1607,
+    1612
    ],
-   "text": "A daily persistent timer reminds through the notifier when the copy is more than seven days old or missing.",
+   "text": "A daily persistent timer alerts through the notifier when the last good copy by either path is more than two days old or missing.",
    "sources": [
     {
      "path": "node/etc/systemd/system/homelab-copy-reminder.timer",
@@ -4401,8 +4401,22 @@
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      95,
-      100
+      177,
+      185
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      173,
+      173
+     ]
+    },
+    {
+     "path": "mac/homelab-copy",
+     "lines": [
+      73,
+      73
      ]
     }
    ]
@@ -4411,8 +4425,8 @@
    "id": "ops-manage-routes",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1569,
-    1569
+    1671,
+    1671
    ],
    "text": "The api serves /v1/manage/routes and /v1/manage/providers.",
    "sources": [
@@ -4436,8 +4450,8 @@
    "id": "ops-manage-providers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1580,
-    1581
+    1682,
+    1683
    ],
    "text": "Local provider checks call /models with a two-second timeout and cache the state for 30 seconds.",
    "sources": [
@@ -4461,8 +4475,8 @@
    "id": "ops-manage-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1582,
-    1582
+    1684,
+    1684
    ],
    "text": "documents() computes version as the SHA-256 digest of raw route table bytes.",
    "sources": [
@@ -4579,8 +4593,8 @@
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1185,
-    1185
+    1191,
+    1191
    ],
    "text": "The sudoers file is validated with visudo and installed with mode 0440, the file mode the installed-modes table gives for node/etc/sudoers.d.",
    "sources": [
@@ -4594,15 +4608,15 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      1168,
-      1169
+      1174,
+      1175
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      1185,
-      1185
+      1191,
+      1191
      ]
     }
    ]
@@ -4611,8 +4625,8 @@
    "id": "ops-mode-ssh",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1172,
-    1172
+    1178,
+    1178
    ],
    "text": "The SSH hardening file is installed with mode 0600.",
    "sources": [
@@ -4629,8 +4643,8 @@
    "id": "ops-mode-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1173,
-    1173
+    1179,
+    1179
    ],
    "text": "The ufw files are installed with mode 0640.",
    "sources": [
@@ -4647,8 +4661,8 @@
    "id": "ops-mode-polkit",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1186,
-    1186
+    1192,
+    1192
    ],
    "text": "rules.d is root:polkitd 0750 and the rule 0644.",
    "sources": [
@@ -4672,8 +4686,8 @@
    "id": "ops-mode-sbin",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1199,
-    1199
+    1205,
+    1205
    ],
    "text": "Scripts in /usr/local/sbin are installed 0755.",
    "sources": [
@@ -4690,8 +4704,8 @@
    "id": "ops-mode-units",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1178,
-    1178
+    1184,
+    1184
    ],
    "text": "Units are installed 0644.",
    "sources": [
@@ -4708,8 +4722,8 @@
    "id": "ops-mode-bot",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1191,
-    1191
+    1197,
+    1197
    ],
    "text": "Bot Python files are installed 0644.",
    "sources": [
@@ -5158,8 +5172,8 @@
    "id": "ops-runs-service-role-env",
    "doc": "docs/operations.md",
    "doc_lines": [
-    859,
-    859
+    865,
+    865
    ],
    "text": "The runs service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -5176,16 +5190,16 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1504,
-    1504
+    1594,
+    1594
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      21,
-      23
+      27,
+      29
      ]
     }
    ]
@@ -5194,23 +5208,23 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1504,
-    1504
+    1594,
+    1594
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      13,
-      13
+      18,
+      18
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      33,
-      56
+      39,
+      62
      ]
     }
    ]
@@ -5219,8 +5233,8 @@
    "id": "ops-manage-table-path",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1582,
-    1582
+    1684,
+    1684
    ],
    "text": "The route table the management documents hash is config/litellm.yaml (TABLE).",
    "sources": [
@@ -5237,8 +5251,8 @@
    "id": "ops-launcher-recover-unfinished",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1025,
-    1027
+    1031,
+    1033
    ],
    "text": "task-recover asks Docker only about launcher records whose exit code is still null, and removes no record.",
    "sources": [
@@ -5255,8 +5269,8 @@
    "id": "ops-fence-login-mode",
    "doc": "docs/operations.md",
    "doc_lines": [
-    931,
-    935
+    937,
+    941
    ],
    "text": "The fence accepts a login folder only as a real directory owned by 21000:21000 with mode 0700, 0710, 0701 or 0711.",
    "sources": [
@@ -5265,6 +5279,213 @@
      "lines": [
       74,
       79
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offsite-schedule",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1496,
+    1497
+   ],
+   "text": "The offsite timer runs nightly at 01:00 UTC and catches missed runs.",
+   "sources": [
+    {
+     "path": "node/etc/systemd/system/homelab-offsite.timer",
+     "lines": [
+      5,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offsite-size-confirm",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1499,
+    1501
+   ],
+   "text": "Offsite streams into rclone rcat and confirms only after the single object size equals the encrypted byte count.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      142,
+      150
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      154,
+      158
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      168,
+      173
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offsite-failure-kills",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1504,
+    1505
+   ],
+   "text": "A failed stream kills rclone before closing its input to prevent publishing a partial object.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      160,
+      166
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offsite-config-private",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1512,
+    1514
+   ],
+   "text": "Offsite configuration uses a Cloudflare S3 remote and a bucket alias with no_check_bucket, stored root-only in a 0700 directory and 0600 file.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      120,
+      132
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offsite-failure-alert",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1502,
+    1503
+   ],
+   "text": "Offsite failures alert through homelab-notify@offsite.service, which maps to the offsite service journal.",
+   "sources": [
+    {
+     "path": "node/etc/systemd/system/homelab-offsite.service",
+     "lines": [
+      5,
+      5
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-notify.sh",
+     "lines": [
+      92,
+      98
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offsite-sandbox",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1518,
+    1520
+   ],
+   "text": "The offsite service mounts credentials and data read-only, writes only its copy state, and keeps only CAP_DAC_READ_SEARCH.",
+   "sources": [
+    {
+     "path": "node/etc/systemd/system/homelab-offsite.service",
+     "lines": [
+      19,
+      20
+     ]
+    },
+    {
+     "path": "node/etc/systemd/system/homelab-offsite.service",
+     "lines": [
+      24,
+      26
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-offsite-target",
+   "doc": "ARCHITECTURE.md",
+   "doc_lines": [
+    106,
+    106
+   ],
+   "text": "Originals are copied nightly to Cloudflare R2.",
+   "sources": [
+    {
+     "path": "node/etc/systemd/system/homelab-offsite.timer",
+     "lines": [
+      5,
+      7
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      128,
+      131
+     ]
+    },
+    {
+     "path": "node/etc/systemd/system/homelab-offsite.service",
+     "lines": [
+      10,
+      10
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      142,
+      154
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offsite-utc-name",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1499,
+    1501
+   ],
+   "text": "Offsite object names use UTC to the minute and the same timestamp as the last-good record.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      142,
+      144
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      173,
+      173
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-copy",
+     "lines": [
+      88,
+      92
      ]
     }
    ]
@@ -6729,15 +6950,15 @@
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      12,
-      12
+      17,
+      17
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-copy",
      "lines": [
-      22,
-      24
+      28,
+      30
      ]
     }
    ]

@@ -1242,3 +1242,20 @@ and `strong` now try Codex first (gpt-6.1-terra medium, gpt-6.1-sol high) and fa
 (sonnet, opus), as `light` already did. This reverses "Put Claude first for current work" (#138)
 for execution only: the owner plans and reviews with Claude and executes with Codex. `review`
 still tries Claude sonnet first and `cut` Claude opus first.
+
+
+**2026-12-03 — Originals leave the node nightly for R2.** The 01:00 UTC persistent timer
+streams the existing age archive through Ubuntu rclone to a bucket locked for 30 days with
+30-day lifecycle deletion, both configured by the owner. A bucket alias and
+`no_check_bucket = true` avoid bucket creation/listing permissions. Size is read for that
+one object before confirming; one clock reading names it and records the last good copy.
+A failed stream kills rclone before EOF so it cannot publish a partial locked object.
+The root-only node configuration is entered interactively with a hidden secret and passed
+by file path, never credential arguments or unit environment. The service keeps only
+`CAP_DAC_READ_SEARCH` for application-owned originals and the private inbox, with read-only
+data and credentials. A locked volume fails and alerts rather than skipping the nightly run.
+The existing daily reminder now alerts after strictly two days without a good copy by either
+R2 or SD card. The Mac `/backup` workflow, archive contents, encryption and state shape stay
+the same; the node still cannot decrypt. Restore fetches an archive to the Mac before the
+existing age extraction. Host installation and the runtime wrong-bucket alert test wait for
+merge and owner review; no node credentials or retention rules are managed from this tree.

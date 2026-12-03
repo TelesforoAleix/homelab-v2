@@ -1,0 +1,54 @@
+[Unit]
+Description=Nightly encrypted Home Lab originals copy to R2
+After=network-online.target homelab-dump.service
+Wants=network-online.target
+OnFailure=homelab-notify@offsite.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/homelab-copy offsite
+StateDirectory=homelab-copy
+StateDirectoryMode=0700
+TimeoutStartSec=2h
+UMask=0077
+
+# --- Privilege -------------------------------------------------------------
+NoNewPrivileges=yes
+# Read application-owned originals and the private bot inbox.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=
+
+# --- Filesystem ------------------------------------------------------------
+# Only the copy record is writable; credentials and originals are read-only.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/homelab-copy
+ReadOnlyPaths=/etc/homelab-copy /srv/homelab
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+
+# --- Kernel and system -----------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+# --- Network ---------------------------------------------------------------
+# AF_UNIX for local resolution; AF_INET/AF_INET6 for the R2 upload.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+# --- System calls ----------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @obsolete @mount @swap @reboot @raw-io @debug @module @cpu-emulation
+# rclone's Go runtime raises its file limit at start; refuse, not kill.
+SystemCallErrorNumber=EPERM

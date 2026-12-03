@@ -2,7 +2,7 @@
 
 This runbook covers the node as a whole: unlocking and locking the volumes, deploying the
 platform, checking its health, rolling it back, database dumps, rebuilding the node from
-sources, the bulk disk, and the weekly originals copy and its restore. Read it before any step
+sources, the bulk disk, and the originals copies and their restore. Read it before any step
 on the node; the steps that belong to one part (bot, Mac, runs service, deployer) live
 in that part's document, listed in [Steps for each part](#steps-for-each-part). Steps that cannot
 be undone or touch a secret need the owner's go first, as `AGENTS.md` says.
@@ -19,7 +19,7 @@ The Telegram bot, watchdog and alerts remain available while locked.
 
 All clients put fetchable/rebuildable files (models, downloads, generated images) under
 `/srv/homelab-bulk/<client>/`. Databases, originals, corpus and the bot inbox stay on `/srv/homelab`;
-the weekly copy includes each `*-data/originals/` directory and, when present, the bot inbox at
+the encrypted copy includes each `*-data/originals/` directory and, when present, the bot inbox at
 `frontline/inbox/`. Other frontline state is excluded. Models default to
 `/srv/homelab-bulk/models`, including both embedding servers. Docker uses
 `/srv/homelab-bulk/docker`, containerd uses `/srv/homelab-bulk/containerd`. The default Docker
@@ -132,7 +132,7 @@ Each custom-format dump is written to a temporary file with mode 0640, fsynced a
 atomically replaced under the shared lock. Seven dated dumps are retained per database;
 one database's failure fails the run, so the deployer stops before migration.
 Earlier databases' completed dumps remain if a later database fails.
-The weekly encrypted originals copy includes the whole folder.
+The nightly encrypted originals copy includes the whole folder.
 
 Run `sudo homelab-dump` for an immediate dump, or `sudo homelab-restore-check` to take
 fresh dumps and check today's dump of every non-template database, each in its own
@@ -196,7 +196,7 @@ units, `/etc/homelab-health` and `/var/lib/homelab-health` and reload units.
 
 Recovery is a rebuild from sources. No node backup exists or will be made. Host files come
 from `node/`, code from this public GitHub repository, and Brain notes from their own GitHub
-repository through the owner's Mac clone. Brain is copied from the Mac; originals can be restored from the encrypted weekly copy
+repository through the owner's Mac clone. Brain is copied from the Mac; originals can be restored from an encrypted originals copy
 (see [Restoring originals from a copy](#restoring-originals-from-a-copy)). The corpus can
 also be copied from the owner’s Mac;
 Postgres is derived by re-ingesting, models are fetched upstream, and secrets are re-issued.
@@ -446,7 +446,12 @@ SSH accounts work through Tailscale.
    sudo systemd-analyze --generators=yes verify /etc/systemd/system/homelab.service /etc/systemd/system/homelab-data.target /etc/systemd/system/homelab-notify@.service /etc/systemd/system/homelab-watchdog.service /etc/systemd/system/homelab-watchdog.timer /etc/systemd/system/homelab-telegram-bot.service /etc/systemd/system/homelab-bot-data-ready.service /etc/systemd/system/homelab-bot-data-released.service /etc/systemd/system/wifi-powersave-off.service /etc/systemd/system/homelab-copy-reminder.service /etc/systemd/system/homelab-copy-reminder.timer /etc/systemd/system/homelab-context-refresh.service /etc/systemd/system/homelab-context-refresh.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-image-cost-notice.service /etc/systemd/system/homelab-image-cost-notice.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-health.service /etc/systemd/system/homelab-health.timer
+   sudo systemd-analyze verify /etc/systemd/system/homelab-offsite.service /etc/systemd/system/homelab-offsite.timer
    ```
+
+   Install `rclone` from Ubuntu's archive (`sudo apt install rclone`), then follow
+   [Nightly originals copy to R2](#nightly-originals-copy-to-r2) to configure and verify the
+   first upload and its failure alert before starting the enabled offsite timer.
 
    The context image and its private repository list are set up after Docker and the data
    volume are available, following [Code context server](node.md#code-context-server). Create
@@ -526,6 +531,7 @@ SSH accounts work through Tailscale.
    sudo systemctl disable docker.service docker.socket containerd.service
    sudo systemctl enable --now tailscaled.service chrony.service wifi-powersave-off.service
    sudo systemctl enable homelab-telegram-bot.service homelab-bot-data-ready.service homelab-watchdog.timer homelab-copy-reminder.timer homelab-context-refresh.service homelab-context-refresh.timer homelab-image-cost-notice.timer homelab-dump.timer homelab-health.timer
+   sudo systemctl enable homelab-offsite.timer
    sudo ufw default deny incoming
    sudo ufw default allow outgoing
    sudo ufw default deny routed
@@ -1485,6 +1491,90 @@ rm -rf --one-file-system /var/lib/docker.pre-bulk /var/lib/containerd.pre-bulk /
 df -h / /srv/homelab /srv/homelab-bulk
 ```
 
+## Nightly originals copy to R2
+
+`homelab-offsite.timer` runs at 01:00 UTC every night, after the 00:00 UTC database dump,
+and catches missed runs after boot. `homelab-copy offsite` sends the same archive as
+`stream` directly into `rclone rcat`, counting encrypted bytes without staging an archive.
+Objects are named `homelab-originals-YYYY-MM-DD-HHMM.tar.age` in UTC to the minute.
+It reads that single object's size with `rclone lsjson --stat` and calls `confirm` only when
+it equals the streamed count. The object name and last-good record use one clock reading.
+An upload, stream or size-check failure leaves the last-good record unchanged and fails the
+unit, which alerts through `homelab-notify@offsite.service`. A locked data volume also fails
+and alerts. A failed stream kills rclone before closing its input to prevent publishing a
+partial object; a killed multipart upload may leave uncommitted parts. No node command lists
+or deletes bucket objects or sets bucket retention. Originals should be idle during tar;
+this is not a transactional snapshot.
+
+The owner creates an R2 bucket with object lifecycle deletion after 30 days and a bucket
+lock keeping objects for 30 days, and an API token with object read/write on that bucket
+only. The node uses Ubuntu's archive `rclone` (1.60.1 supports this streaming path).
+`configure-offsite` writes `/etc/homelab-copy/rclone.conf`, `root:root` `0600`, in a
+`root:root` `0700` directory. It contains a Cloudflare S3 remote and a bucket alias
+`offsite:` with `no_check_bucket = true`, avoiding bucket creation/permission checks.
+The secret is entered with hidden input and never printed or passed through arguments,
+another unit's environment or the journal. Both rclone commands receive this file through
+`--config`; their output is suppressed except for the size JSON consumed in memory.
+The service has read-only access to the configuration and data volume, write access to
+`/var/lib/homelab-copy`, and only `CAP_DAC_READ_SEARCH` to read application-owned originals
+and the private bot inbox; the remaining sandbox follows the health-check service.
+
+After merge, update the node checkout with `git pull --ff-only`. Back up installed files
+and show each installed-file diff before copying, following [Host files](host-files.md).
+For the two new units compare against `/dev/null` if absent. Install only these files:
+
+```bash
+sudo apt install rclone
+sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-copy node/usr/local/sbin/homelab-notify.sh /usr/local/sbin/
+sudo install -m 0644 -o root -g root node/etc/systemd/system/homelab-offsite.service node/etc/systemd/system/homelab-offsite.timer /etc/systemd/system/
+sudo systemd-analyze verify /etc/systemd/system/homelab-offsite.service /etc/systemd/system/homelab-offsite.timer
+sudo systemctl daemon-reload
+```
+
+The owner runs `sudo homelab-copy configure-offsite` in their own terminal, entering the
+account id, access key id, hidden secret and bucket name. The orchestrator then runs:
+
+```bash
+sudo systemctl start homelab-offsite.service
+systemctl status homelab-offsite.service --no-pager
+sudo homelab-copy status
+# Substitute the UTC minute from this run's last-good timestamp.
+sudo rclone --config /etc/homelab-copy/rclone.conf lsjson --stat offsite:homelab-originals-YYYY-MM-DD-HHMM.tar.age
+```
+
+Check that the object's `Size` equals the record's `bytes` and that the timestamp belongs to
+this run. The credential file must never be displayed in a diff or journal.
+Test one failed upload using a root-only copy of the configuration and a runtime bind
+inside the unit's namespace (the good configuration stays installed). Change only the alias's
+bucket in the copy to a nonexistent bucket; do not print either configuration:
+
+```bash
+sudo install -m 0600 -o root -g root /etc/homelab-copy/rclone.conf /etc/homelab-copy/wrong-bucket.conf
+sudo sed -i 's/^remote = r2:.*/remote = r2:homelab-offsite-deliberately-wrong-bucket/' /etc/homelab-copy/wrong-bucket.conf
+sudo install -d -m 0755 /run/systemd/system/homelab-offsite.service.d
+sudo tee /run/systemd/system/homelab-offsite.service.d/failure-test.conf >/dev/null <<'EOF'
+[Service]
+BindReadOnlyPaths=/etc/homelab-copy/wrong-bucket.conf:/etc/homelab-copy/rclone.conf
+EOF
+sudo systemctl daemon-reload
+sudo systemctl start homelab-offsite.service
+# Expect failure; verify the phone receives the offsite alert and status is unchanged.
+sudo homelab-copy status
+sudo rm /run/systemd/system/homelab-offsite.service.d/failure-test.conf
+sudo rm /etc/homelab-copy/wrong-bucket.conf
+sudo systemctl daemon-reload
+sudo systemctl reset-failed homelab-offsite.service
+sudo systemctl enable --now homelab-offsite.timer
+systemctl list-timers homelab-offsite.timer
+```
+
+Always remove the test drop-in and its copied configuration even if the alert check fails;
+resolve any missing alert before enabling the timer. The notifier template loads the existing
+TPM-sealed bot credential through its installed drop-in. Roll back by disabling/stopping
+`homelab-offsite.timer` and stopping the service, then restoring the backed-up copy helper
+and notifier and removing the two new units, followed by `daemon-reload`. The SD card path
+below remains available. Do not remove any bucket objects.
+
 ## Weekly originals copy
 
 With the Mac listener installed and its private URL configured on the node, plug the volume
@@ -1515,13 +1605,25 @@ key remains only in the owner's password manager. `sudo homelab-copy status` rep
 last successful timestamp (Unix seconds) and encrypted byte count, or `null` before the first
 copy. Root-owned state lives in `/var/lib/homelab-copy/` with mode `0700` (record `0600`).
 The daily persistent `homelab-copy-reminder.timer` sends one Telegram message per check
-when the copy is strictly more than seven days old or missing, including while the data
-volume is locked; the reminder says to plug the SD card into the Mac and send `/backup`.
-Fresh copies produce no message. The service uses the existing TPM-sealed
+when the last good copy by either path is strictly more than two days old or missing,
+including while the data volume is locked. Its text is
+`The off-node copy has not succeeded for N days.` (missing state uses
+`unknown (no copy yet)` for N). Fresh copies produce no message. The service uses the existing TPM-sealed
 Telegram credential and allowlist through `homelab-notify.sh "message text"`.
 
 ## Restoring originals from a copy
 
+Fetch one encrypted archive from the R2 dashboard onto the Mac, or use Homebrew `rclone`
+with a Mac-local R2 remote configured interactively (`rclone config`, the Cloudflare S3
+provider, account endpoint and bucket-scoped credentials). For a known object, download only
+that archive; substitute the remote, bucket and object name without putting credentials in
+the command:
+
+```bash
+rclone copy 'r2:<BUCKET>/homelab-originals-YYYY-MM-DD-HHMM.tar.age' '/Volumes/<COPY-VOLUME>/'
+```
+
+Use the downloaded `.tar.age` file in the same steps as an SD card archive below.
 The owner performs the restore, first into an empty external volume directory. Obtain the
 private age identity from the password manager and enter it at the hidden prompt below.
 Do not put it in shell history, an argument, a file or this repository. On the Mac, with
@@ -1558,7 +1660,7 @@ their inner layout; as root on Linux restore numeric ownership and modes from th
 (`tar --numeric-owner -xpf -`) or apply each project's known ownership after a Mac restore.
 med-ask's originals directory is `root:10001` `2770`; preserve its file modes and do not
 replace an active application's originals. The owner should compare the first restore with
-the source before relying on the weekly copies. Rebuild code and derived stores separately.
+the source before relying on the copies. Rebuild code and derived stores separately.
 
 
 ## Management reads
