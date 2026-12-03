@@ -1190,3 +1190,17 @@ Postgres advisory lock that keeps a second `runs` out, stays, as do the `tasks` 
 forward or by the platform rollback. The task profile's parity test now compares the launcher
 with what `homelab.runs.task_run` sends. `queue-notice` keeps version 1; its only user is the
 Mac queue. The node removal steps are in `docs/operations.md`.
+
+**2026-12-03 — `contract` becomes optional in run-api requests (expand step).** Run requests
+and messages may omit `contract`; a present value must still be the integer 1, and answers
+keep `"contract": 1`. The field is published as `{const: 1, type: integer}` outside `required`,
+through an alias with `WithJsonSchema` and without a `default`, because a plain
+`Literal[1] | None` would publish `anyOf: [1, null]` while the reader refuses `null`; the only
+schema change is `contract` leaving `required`. `request_document` hashes an absent `contract`
+as 1, so a retry with or without it matches and stored `request_hash` values stay valid with no
+migration. Usage counts `base` for a body that carries `contract` and `unversioned` for one
+without it and for bodiless POSTs; `base` is removed once its count has been zero for 7 days.
+The reverse direction reports `request-property-became-required` on `POST /v1/runs` and
+`POST /v1/runs/{run_id}/messages`, declared in `contracts/run-api/breaks.json` by
+`factory-contracts declare-break`; CI's contract step moves to Factory commit `5823422b` and
+passes `--breaks`.

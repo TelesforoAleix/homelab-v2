@@ -126,12 +126,13 @@ def test_refusal_names_contract_field_and_schema(keys, document, field, caplog):
     assert MARKER not in response.text + caplog.text
 
 
-def counts(database):
+def counts(database, shape="base"):
     return dict(
         database.execute(
             """SELECT operation, count FROM homelab_contract_usage
-               WHERE contract = 'run-api' AND application = 'factory' AND shape = 'base'
-                 AND day = current_date"""
+               WHERE contract = 'run-api' AND application = 'factory' AND shape = %s
+                 AND day = current_date""",
+            (shape,),
         ).fetchall()
     )
 
@@ -150,7 +151,8 @@ def test_counters_for_each_operation(api):
     assert post(body(priority="x")).status_code == 422
     assert CLIENT.post(f"/v1/runs/{run_id}/cancel", headers=OTHER).status_code == 404
     assert CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS).status_code == 200
-    assert counts(api) == dict(zip(OPERATIONS, (2, 1, 1), strict=True))
+    assert counts(api) == dict(zip(OPERATIONS[:2], (2, 1), strict=True))
+    assert counts(api, "unversioned") == {OPERATIONS[2]: 1}
     fields = api.execute(
         "SELECT operation, field, count FROM homelab_contract_unknown_fields"
     ).fetchall()
@@ -198,3 +200,44 @@ def test_usage_endpoint(writer):
     refused = CLIENT.get("/v1/contracts/usage", headers=WRITER)
     assert refused.status_code == 403 and refused.json() == {"error": "scope_required"}
     assert CLIENT.get("/v1/contracts/usage").status_code == 401
+
+
+def unversioned(**changes):
+    document = body(**changes)
+    del document["contract"]
+    return document
+
+
+def test_shape_follows_the_contract_field():
+    with_field = RunRequest.model_validate(body())
+    without = RunRequest.model_validate(unversioned())
+    assert without.contract is None
+    assert contract_usage.shape("POST /v1/runs", with_field) == "base"
+    assert contract_usage.shape("POST /v1/runs", without) == "unversioned"
+    message = Message.model_validate({"message_id": "m", "text": "t"})
+    assert contract_usage.shape("POST /v1/runs/{run_id}/messages", message) == "unversioned"
+    assert contract_usage.shape("POST /v1/runs/{run_id}/cancel", None) == "unversioned"
+
+
+@pytest.mark.parametrize("version", [2, "1", True, None, 1.0])
+def test_present_contract_must_be_integer_one(keys, version, caplog):
+    response = post(body(contract=version))
+    assert response.status_code == 422
+    assert response.json()["field"] == "$.contract"
+    with pytest.raises(ValueError):
+        Message.model_validate({"contract": version, "message_id": "m", "text": "t"})
+
+
+def test_request_without_contract_is_counted_unversioned(api):
+    created = post(unversioned())
+    assert created.status_code == 201
+    record = CLIENT.get(f"/v1/runs/{created.json()['run_id']}", headers=HEADERS).json()
+    assert record["contract"] == 1
+    assert post(body(request_id="ticket-2", branch="work/other")).status_code == 201
+    assert counts(api, "unversioned") == {"POST /v1/runs": 1}
+    assert counts(api) == {"POST /v1/runs": 1}
+    document = CLIENT.get("/v1/contracts/usage", headers=HEADERS).json()
+    assert {(row["operation"], row["shape"], row["count"]) for row in document["shapes"]} == {
+        ("POST /v1/runs", "base", 1),
+        ("POST /v1/runs", "unversioned", 1),
+    }

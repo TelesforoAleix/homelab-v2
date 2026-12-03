@@ -19,6 +19,10 @@ none, as the published schemas say. Invalid types return
 returns `400 asset_hash_mismatch`. Asset digests cover UTF-8 text. Serialized assets together
 are limited to 200,000 UTF-8 bytes, with at most 32 entries. Requests are bounded to 4 MiB.
 
+`contract` is optional in request and message bodies and will be removed from them in a later
+step; when present it must be the integer `1`, and `null`, strings and other numbers are refused.
+A retry with or without it compares equal. Every answer still carries `"contract": 1`.
+
 ```json
 {
   "contract": 1,
@@ -66,7 +70,7 @@ records. Existing queue jobs are discarded by the normal task claim path. A repe
 returns the terminal record. The current host protocol cannot interrupt a running writer;
 that request returns `409 not_resumable` and leaves its state honest.
 
-`POST /v1/runs/{run_id}/messages` accepts `{contract:1,message_id,text}` after authorization and
+`POST /v1/runs/{run_id}/messages` accepts `{message_id,text}` after authorization and
 ownership checks. Ticket and check runs return `409 not_resumable`. Whole-run roles can
 resume a question, escalation, client wait or completed conversation, retaining the harness
 session and executor; message ids deduplicate turns. Content stays in the private store and
@@ -89,7 +93,8 @@ routes only, in canonical form. It is committed as `contracts/run-api/openapi.js
 changing a model or route, regenerate it with that command and commit the result. CI runs
 `factory-contracts generated` to check the committed file against the export command, then runs
 `factory-contracts compat` against `origin/main` when that base file exists, failing on a
-breaking change in either direction. Factory keeps a pinned copy of the document and checks what it sends against it.
+breaking change in either direction that `contracts/run-api/breaks.json` does not declare
+(see [contracts.md](contracts.md#run-api)). Factory keeps a pinned copy of the document and checks what it sends against it.
 
 ## Executors and current capability
 
