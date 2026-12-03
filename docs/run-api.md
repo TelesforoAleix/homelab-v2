@@ -116,8 +116,8 @@ A normal `ticket` write becomes one task on the serial task queue. The runner us
 | Level | First | At its usage limit |
 |---|---|---|
 | light | Codex gpt-6-luna, low | Claude sonnet |
-| standard | Claude sonnet | Codex gpt-6.1-terra, medium |
-| strong | Claude opus | Codex gpt-6.1-sol, high |
+| standard | Codex gpt-6.1-terra, medium | Claude sonnet |
+| strong | Codex gpt-6.1-sol, high | Claude opus |
 
 Slice uses the same order as tickets. Cuts use Claude opus first and Codex gpt-6.1-sol,
 high second at every level; reviews use Claude sonnet first at every level, with Codex gpt-6.1-sol, high second at every level.

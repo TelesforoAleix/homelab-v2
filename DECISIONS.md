@@ -1236,3 +1236,9 @@ rebuilt node. A locked volume makes the script exit quietly instead of a unit `C
 because a skipped run can stop `OnUnitActiveSec=` from firing again. The unit runs as root
 without capabilities (root owns the Docker socket) and returns `EPERM` for filtered system
 calls, because the Docker CLI's Go runtime calls `setrlimit` at start.
+
+**2026-12-03 — Codex executes first; Claude reviews first.** `slice` and `ticket` at `standard`
+and `strong` now try Codex first (gpt-6.1-terra medium, gpt-6.1-sol high) and fall back to Claude
+(sonnet, opus), as `light` already did. This reverses "Put Claude first for current work" (#138)
+for execution only: the owner plans and reviews with Claude and executes with Codex. `review`
+still tries Claude sonnet first and `cut` Claude opus first.

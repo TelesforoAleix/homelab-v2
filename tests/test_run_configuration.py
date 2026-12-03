@@ -21,8 +21,8 @@ def test_initial_executor_table():
     expected = {
         "ticket": {
             "light": [("codex", "gpt-6-luna", "low"), ("claude", "sonnet", None)],
-            "standard": [("claude", "sonnet", None), ("codex", "gpt-6.1-terra", "medium")],
-            "strong": [("claude", "opus", None), ("codex", "gpt-6.1-sol", "high")],
+            "standard": [("codex", "gpt-6.1-terra", "medium"), ("claude", "sonnet", None)],
+            "strong": [("codex", "gpt-6.1-sol", "high"), ("claude", "opus", None)],
         },
         "cut": {
             level: [("claude", "opus", None), ("codex", "gpt-6.1-sol", "high")]
