@@ -60,6 +60,9 @@ def request_document(body) -> dict:
     # Preserve real requests' pre-overlay fingerprints across the upgrade.
     if document["work"]["overlay"] is None:
         del document["work"]["overlay"]
+    # An absent `contract` hashes as 1, so retries with or without it match stored hashes.
+    if document.get("contract") is None:
+        document["contract"] = 1
     return document
 
 

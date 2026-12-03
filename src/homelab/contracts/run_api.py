@@ -15,6 +15,7 @@ from pydantic import (
     Field,
     StringConstraints,
     ValidationError,
+    WithJsonSchema,
     field_validator,
     model_validator,
 )
@@ -26,6 +27,13 @@ from homelab.tasks.submit import INT_MAX, EvalName, RepositoryPath
 
 RequestId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._:-]{1,64}$")]
 Text = Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")]
+# Optional in requests since the expand step, and refused as `null`: the schema publishes the
+# integer constant without `null` or a default, so the only change is leaving `required`.
+ContractVersion = Annotated[
+    Literal[1] | None,
+    WithJsonSchema({"const": 1, "type": "integer"}),
+    Field(default=None, json_schema_extra=lambda schema: schema.pop("default", None)),
+]
 # Readers ignore unknown fields, so a newer sender survives a provider rollback, and keep strict
 # types. The published schema still forbids them: senders send none, the route records any.
 TOLERANT = ConfigDict(
@@ -78,7 +86,7 @@ class RunEval(Tolerant):
 
 
 class RunRequest(Tolerant):
-    contract: Literal[1]
+    contract: ContractVersion
     request_id: RequestId
     attribution: dict[Text, Annotated[Text, Field(max_length=120)]] = Field(
         default_factory=dict, max_length=8
@@ -170,7 +178,7 @@ class RunRequest(Tolerant):
 
 
 class Message(Tolerant):
-    contract: Literal[1]
+    contract: ContractVersion
     message_id: RequestId
     text: Text = Field(min_length=1, max_length=200_000)
 

@@ -13,7 +13,8 @@ moved, and put incompatible changes under a new version that runs beside the old
 
 ## run-api
 
-- **Version:** 1 (`"contract": 1` in every request and message).
+- **Version:** 1 (`"contract": 1` in every answer; optional in requests and messages since the
+  expand step, and removed from them in a later step).
 - **Provider:** `api` in this repository. **Users:** Factory's runner and eval runner.
 - **Source:** `src/homelab/contracts/run_api.py` (wire models), `src/homelab/api/runs.py` (routes),
   `src/homelab/api/run_keys.py` (keys and scopes), `config/executors.yaml` (executor catalogue).
@@ -26,6 +27,12 @@ moved, and put incompatible changes under a new version that runs beside the old
   keeps working after a provider rollback; senders still send none. `GET /v1/contracts/usage`
   (`runs:read`) reports accepted shapes and unknown field paths, recorded by
   `src/homelab/api/contract_usage.py`; see [runs.md](runs.md#contract-usage).
+- **Shapes:** `base` counts a request body that carries `contract`; `unversioned` counts one
+  without it and every bodiless POST, such as cancel. `base` is removed once its count has been
+  zero for 7 days.
+- **Declared breaks:** `contracts/run-api/breaks.json` lists deliberate breaks, each written by
+  `factory-contracts declare-break` and bound to the base and revision schema hashes; CI's
+  `compat` passes only those findings for exactly those hashes. Never edit it by hand.
 
 ## decisions-api
 

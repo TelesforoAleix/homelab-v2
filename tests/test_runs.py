@@ -466,3 +466,39 @@ def test_record_builder_output_validates_without_a_database():
     document = jsonable_encoder(runs.record(Connection([attempt]), saved))
     assert document["check"] == {"exit_code": 0, "tail": ""} and document["executor"] is None
     assert_matches_models(document, RunRecord)
+
+
+def test_retry_with_and_without_contract_returns_the_first_run(api):
+    from homelab.contracts.run_api import RunRequest
+    from homelab.tasks.runs import fingerprint, request_document
+
+    without = body()
+    del without["contract"]
+    assert fingerprint(RunRequest.model_validate(without)) == fingerprint(
+        RunRequest.model_validate(body())
+    )
+    assert request_document(RunRequest.model_validate(without))["contract"] == 1
+    first = post()
+    assert first.status_code == 201
+    retried = post(without)
+    assert retried.status_code == 200 and retried.json()["run_id"] == first.json()["run_id"]
+    assert post().json()["run_id"] == first.json()["run_id"]
+    assert api.execute("SELECT count(*) FROM homelab_runs").fetchone() == (1,)
+    stored = api.execute("SELECT request->>'contract' FROM homelab_runs").fetchone()
+    assert stored == ("1",)
+    record = CLIENT.get(f"/v1/runs/{first.json()['run_id']}", headers=HEADERS).json()
+    assert record["contract"] == 1
+
+
+def test_fingerprint_of_absent_contract_matches_a_stored_one():
+    from homelab.contracts.run_api import RunRequest
+    from homelab.tasks.runs import fingerprint
+
+    without = body()
+    del without["contract"]
+    stored = RunRequest.model_validate(body()).model_dump()
+    del stored["work"]["overlay"]
+    digest = hashlib.sha256(
+        json.dumps(stored, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    assert fingerprint(RunRequest.model_validate(without)) == digest

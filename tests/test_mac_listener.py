@@ -464,7 +464,7 @@ def test_minute_copy_preserves_encryption_and_workflow_files():
             "5d3a6478dc1ceb4023db6aabf89db1c760548bbcd3af9407091167b1943e4929"
         ),
         ".github/workflows/ci.yml": (
-            "a75bfb716783bbbc410c8603cb92dfa068b39f1f4ef99ce6fca707c6ab3370d2"
+            "95df5dc11c35aee392ca3df0ebb5dada391753fa429d9bde16b8f3f3e35ae5bc"
         ),
     }
     assert sorted(

@@ -1,0 +1,14 @@
+[
+  {
+    "base": "2a15133176799dcdbb0852438dabae7bd593ffb9842a192c71ca5fb882f6df28",
+    "findings": [
+      {
+        "direction": "revision -> base",
+        "id": "request-property-became-required"
+      }
+    ],
+    "reason": "contract optional in run-api requests (expand step)",
+    "revision": "19e859f85e142cd501de5dae8d22993aa7df7064f46224e6a09e14ff4513f118",
+    "slice": "homelab-v2/LAB-F55d"
+  }
+]
