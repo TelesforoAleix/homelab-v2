@@ -359,8 +359,9 @@ FROM homelab_task_traces GROUP BY role, route, kind;
 
 `runs` is the task runner, in the platform image, running as
 `21020:21020`. Its command is `python -m homelab.runs`. It is defined under the Compose
-`runs` profile, with `restart: "no"`; the node's private environment sets `COMPOSE_PROFILES=runs`,
-so ordinary `homelab.service` starts include it. It is the only execution service.
+`runs` profile, with `restart: unless-stopped`; the node's private environment sets `COMPOSE_PROFILES=runs`,
+so ordinary `homelab.service` starts include it. It is the only execution service. When
+startup recovery fails, Docker restarts it.
 
 **Ticket path.** `config/executors.yaml` selects real ticket workers; eval marks select an exact entry.
 Its `ticket` row matches the `slice` row at every level; the order per level is in that file
@@ -474,7 +475,10 @@ session with its original executor. Cancellation still prevents messages. Usage-
 scheduling and message deduplication remain in force even after copy removal.
 
 At startup, launcher recovery removes this caller's task, CLI, bundle and usage containers
-before database recovery. Each interrupted attempt ends `failed: interrupted`; the run queues
+before database recovery. It asks Docker only about records whose exit code is still null;
+a record with an exit code belongs to a run that ended, and its container is gone or ends
+with `--rm`. Records stay, so run ids remain single-use. `runs` allows `task-recover` 300
+seconds; every other launcher call keeps its 30-second timeout. Each interrupted attempt ends `failed: interrupted`; the run queues
 once. A second interruption fails it permanently and cancels queued descendants. The lifetime
 runner lock and watchdog remain in force while workers stop. No new uid, network, host bind,
 Docker socket access or login access for `runs` is added.

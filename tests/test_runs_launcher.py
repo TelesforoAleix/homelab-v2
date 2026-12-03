@@ -538,3 +538,25 @@ def test_work_root_permissions(
     if action == "create":
         with pytest.raises(FileExistsError):
             env.service.execute(21020, request, [])
+
+
+def test_recover_gives_only_task_recover_the_long_timeout(tmp_path, monkeypatch):
+    import contextlib
+
+    from homelab.runs import runner
+    from homelab.tasks import slices
+
+    (tmp_path / "copy").mkdir()
+    calls = []
+    monkeypatch.setattr(
+        runner.launcher, "request", lambda value, **kwargs: calls.append((value, kwargs))
+    )
+    monkeypatch.setattr(runner, "WORK", tmp_path)
+    monkeypatch.setattr(runner, "database", contextlib.nullcontext)
+    monkeypatch.setattr(slices, "recover", lambda session: 0)
+    monkeypatch.setattr(runner, "store", lambda *args: 0)
+    runner.recover()
+    assert calls == [
+        ({"op": "task-recover"}, {"timeout": 300}),
+        ({"op": "task-remove", "work_id": "copy"}, {}),
+    ]

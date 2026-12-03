@@ -123,7 +123,7 @@ services:
         --queues local,default --concurrency 1
 
   runs:
-    # Installed but disabled: normal `compose up` never starts this service.
+    # Optional profile; the node's private environment enables it (docs/runs.md).
     profiles: [runs]
     image: homelab-api
     build: .
@@ -183,7 +183,7 @@ services:
     tmpfs: ["/tmp:rw,nosuid,nodev,mode=1777,size=1g"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    restart: "no"
+    restart: unless-stopped
     logging:
       driver: journald
     healthcheck:

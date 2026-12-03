@@ -882,6 +882,10 @@ difference; stop on an inspection error). The directory and configuration files 
 0755/0644; the locally generated `images` file is root:root 0600; scripts are 0755. Keep
 `/srv/factory/{work,runs,logins}` as real directories, with root-controlled parent directories;
 never replace an ancestor with a symlink. Keep logins at their existing 21000:21000, 0700.
+The fence also accepts 0711 and the other modes in which group and others hold at most the
+search bit (`mode & 0o066 == 0`: 0700, 0710, 0701, 0711); any read or write bit for group or
+others, another owner or a symlink is refused. The parent `/srv/factory/logins` is root 0711
+and the credential files keep their own 0600, so the search bit exposes no listing or content.
 
 ```bash
 sudo diff -uN /usr/local/sbin/homelab-launcher node/usr/local/sbin/homelab-launcher
@@ -971,7 +975,9 @@ container and returns `{"ok":true}`. It refuses to acknowledge a launch it could
 Run ids are single-use until reboot. Root-only 0600 records under `/run/homelab-launcher`
 retain the profile/name/caller/exit code and current run id per name across service restarts,
 with no command or content;
-after reboot runs are unknown. Reusing a chat turn name never lets an older run id
+after reboot runs are unknown. `task-recover` reads every record but asks Docker only about
+those whose exit code is still null; a finished run's container is gone or ends with `--rm`.
+No record is removed. Reusing a chat turn name never lets an older run id
 inspect or stop the newer container. Root may inspect/stop any recorded run; other authorized
 callers may only inspect/stop their own runs and allowed profiles. Refusals return
 `{"ok":false,"error":"<fixed reason>"}`; no exception text is exposed. The journal carries
