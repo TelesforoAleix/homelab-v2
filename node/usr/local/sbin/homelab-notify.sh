@@ -88,7 +88,8 @@ compose_alert() {
         homelab)      unit="homelab.service" ;;
         dump)         unit="homelab-dump.service" ;;
         deployer)     unit="homelab-deployer.service" ;;
-        *) die "unknown alert alias: '${alias}' (expected bot, watchdog, homelab or dump)" ;;
+        health)       unit="homelab-health.service" ;;
+        *) die "unknown alert alias: '${alias}' (expected bot, watchdog, homelab, dump, deployer or health)" ;;
     esac
 
     # Add aliases alongside their OnFailure= drop-ins so failures can alert.

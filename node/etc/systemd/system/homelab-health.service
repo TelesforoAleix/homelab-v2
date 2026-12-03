@@ -1,0 +1,66 @@
+# Home Lab container health check: a watched container that stops, goes
+# missing, restarts in a loop or turns unhealthy reaches the phone.
+# Installed to /etc/systemd/system/homelab-health.service; run by
+# homelab-health.timer every 15 minutes.
+#
+# The script only reads Docker (docker ps -a and docker inspect with fixed
+# formats). Root is needed to connect to the root-owned Docker socket; as the
+# socket's owner it needs no capability, so the bounding set is empty.
+# A locked volume means no Docker: the script then exits quietly. A unit
+# Condition= is avoided because a skipped run can stop OnUnitActiveSec=.
+
+[Unit]
+Description=Home Lab container health check
+After=homelab.service network-online.target
+OnFailure=homelab-notify@health.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/homelab-health
+# The other notifying units read the TPM-sealed token (directly, or through
+# their credential.conf drop-ins); the rebuild creates only token.cred.
+LoadCredentialEncrypted=bot-token:/etc/homelab-telegram-bot/token.cred
+StateDirectory=homelab-health
+StateDirectoryMode=0700
+# The Docker CLI reads no client configuration from root's home.
+Environment=DOCKER_CONFIG=/tmp/docker-config
+TimeoutStartSec=300
+UMask=0077
+
+# --- Privilege -------------------------------------------------------------
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# --- Filesystem ------------------------------------------------------------
+# Only the state directory is writable (StateDirectory= adds it).
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+
+# --- Kernel and system -----------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+# --- Network ---------------------------------------------------------------
+# AF_UNIX for the Docker socket; AF_INET/AF_INET6 for the Telegram send.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+# --- System calls ----------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @obsolete @mount @swap @reboot @raw-io @debug @module @cpu-emulation
+# The Docker CLI's Go runtime raises its file limit at start; refuse, not kill.
+SystemCallErrorNumber=EPERM

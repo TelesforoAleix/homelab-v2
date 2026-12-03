@@ -36,8 +36,10 @@ project name and relative paths come from `compose.yaml`.
 ## Host files and recovery
 
 `node/` mirrors host paths and records the volume unlock script and target, failure notifier,
-boot watchdog, stack unit and agent sudo grant. The notifier accepts only `bot`, `watchdog` and
-`homelab`, mapping them to the bot, watchdog and v2 stack units. No v1 program, unit or
+boot watchdog, container health check, stack unit and agent sudo grant. The notifier's
+`--alert` accepts only `bot`, `watchdog`, `homelab`, `dump`, `deployer` and `health`, mapping
+them to the bot, watchdog, v2 stack, database dump, deployer and
+[container health check](operations.md#container-health-alerts) units. No v1 program, unit or
 account remains on the node. Host files are installed from the node's clone of merged `main`
 as [Installing host files](host-files.md) describes. The agent has root through sudo; the owner
 approves execution plans and risks. The service restart rebuilds containers from the checkout
