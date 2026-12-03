@@ -3,21 +3,21 @@ ticket:
     - {harness: codex, model: gpt-6-luna, effort: low}
     - {harness: claude, model: sonnet}
   standard:
-    - {harness: claude, model: sonnet}
     - {harness: codex, model: gpt-6.1-terra, effort: medium}
+    - {harness: claude, model: sonnet}
   strong:
-    - {harness: claude, model: opus}
     - {harness: codex, model: gpt-6.1-sol, effort: high}
+    - {harness: claude, model: opus}
 slice:
   light:
     - {harness: codex, model: gpt-6-luna, effort: low}
     - {harness: claude, model: sonnet}
   standard:
-    - {harness: claude, model: sonnet}
     - {harness: codex, model: gpt-6.1-terra, effort: medium}
+    - {harness: claude, model: sonnet}
   strong:
-    - {harness: claude, model: opus}
     - {harness: codex, model: gpt-6.1-sol, effort: high}
+    - {harness: claude, model: opus}
 cut:
   light:
     - {harness: claude, model: opus}
