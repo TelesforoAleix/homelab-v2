@@ -947,8 +947,8 @@ sudo docker build -t homelab-fence:1 /opt/homelab-fence/cli
 ```
 
 Run the next block only when the diff showed a change under `/opt/homelab-fence/proxy/` or in
-`compose.yaml`, and only when no agent run is active: recreating the proxy cuts every active
-run's network.
+`compose.yaml`, and only when no agent run is active, because recreating the proxy cuts every
+active run's network.
 
 ```bash
 sudo docker compose -f /opt/homelab-fence/compose.yaml build cli-proxy
@@ -1702,15 +1702,15 @@ Use the downloaded `.tar.age` file in the same steps as an SD card archive below
 The owner performs the restore, first into an empty external volume directory. Obtain the
 private age identity from the password manager and enter it at the hidden prompt below.
 Do not put it in shell history, an argument, a file or this repository. On the Mac, with
-Homebrew `age` installed, use zsh, the Mac's default shell. Paste the whole block at once:
+Homebrew `age` installed, use zsh, the Mac's default shell, and paste the whole block at once:
 
 ```zsh
 (
 set +x
 setopt pipefail
-mkdir '/Volumes/<RESTORE-VOLUME>/restored-originals'
 read -rs 'COPY_IDENTITY?age private identity: '
 print
+mkdir '/Volumes/<RESTORE-VOLUME>/restored-originals'
 age --decrypt --identity <(print -r -- "$COPY_IDENTITY") \
   '/Volumes/<COPY-VOLUME>/homelab-originals-YYYY-MM-DD-HHMM.tar.age' | \
   tar -xpf - -C '/Volumes/<RESTORE-VOLUME>/restored-originals'
