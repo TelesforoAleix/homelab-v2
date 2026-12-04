@@ -23,6 +23,7 @@ ALERT_UNITS = {
     "deployer": "homelab-deployer.service",
     "health": "homelab-health.service",
     "offsite": "homelab-offsite.service",
+    "drift": "homelab-drift.service",
 }
 
 
@@ -182,7 +183,7 @@ def test_notifier_accepts_only_current_alert_aliases(alias: str, tmp_path: Path)
         assert not journal_unit.exists()
         expected = (
             f"unknown alert alias: '{alias}' "
-            "(expected bot, watchdog, homelab, dump, deployer, health or offsite)"
+            "(expected bot, watchdog, homelab, dump, deployer, health, offsite or drift)"
         )
         assert expected in result.stderr
 
@@ -323,3 +324,18 @@ def test_offsite_units_stream_with_private_state_and_read_only_inputs():
     assert timer.getboolean("Timer", "Persistent")
     assert timer.get("Timer", "Unit") == "homelab-offsite.service"
     assert timer.get("Install", "WantedBy") == "timers.target"
+
+
+def test_drift_units():
+    service = ConfigParser(interpolation=None, strict=False)
+    service.read(UNITS / "homelab-drift.service")
+    assert service.get("Unit", "OnFailure") == "homelab-notify@drift.service"
+    assert service.get("Service", "ExecStart") == "/usr/local/sbin/homelab-drift"
+    assert service.get("Service", "StateDirectory") == "homelab-drift"
+    assert service.get("Service", "CapabilityBoundingSet") == ""
+    assert service.get("Service", "RestrictAddressFamilies") == "AF_INET AF_INET6"
+    timer = ConfigParser(interpolation=None)
+    timer.read(UNITS / "homelab-drift.timer")
+    assert timer.get("Timer", "OnBootSec") == "10min"
+    assert timer.get("Timer", "OnUnitActiveSec") == "1h"
+    assert timer.get("Timer", "Unit") == "homelab-drift.service"

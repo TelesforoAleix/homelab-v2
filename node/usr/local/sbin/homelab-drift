@@ -1,0 +1,127 @@
+#!/usr/bin/python3 -I
+"""Report differences between the installed node files and the checkout."""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path("/")
+VOLUME = "/srv/homelab"
+CHECKOUT = Path("/srv/homelab/homelab-v2/node")
+STATE = Path("/var/lib/homelab-drift/state.json")
+NOTIFY = "/usr/local/sbin/homelab-notify.sh"
+FRAGMENTS = {"/etc/fstab", "/etc/crypttab"}
+
+
+def problems() -> list[str]:
+    found = []
+    for source in sorted(CHECKOUT.rglob("*")):
+        if not source.is_file():
+            continue
+        relative = source.relative_to(CHECKOUT)
+        name = "/" + relative.as_posix()
+        target = ROOT / relative
+        expected = source.read_bytes()
+        try:
+            if not target.is_file():
+                found.append(name)
+                continue
+            actual = target.read_bytes()
+        except OSError:
+            found.append(name)
+            continue
+        if name in FRAGMENTS:
+            different = not set(expected.splitlines()) - {b""} <= set(actual.splitlines())
+        else:
+            different = hashlib.sha256(expected).digest() != hashlib.sha256(actual).digest()
+        if different:
+            found.append(name)
+    return found
+
+
+def load_state() -> dict[str, dict]:
+    try:
+        data = json.loads(STATE.read_text())
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        print("homelab-drift: state unreadable; starting fresh", file=sys.stderr)
+        return {}
+    stored = data.get("problems") if isinstance(data, dict) else None
+    return stored if isinstance(stored, dict) else {}
+
+
+def save_state(open_problems: dict[str, dict]) -> None:
+    STATE.parent.mkdir(mode=0o700, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=STATE.parent, prefix=".state.")
+    try:
+        with os.fdopen(descriptor, "w") as handle:
+            json.dump({"problems": open_problems}, handle, indent=1, sort_keys=True)
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, STATE)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+
+def send(text: str) -> bool:
+    try:
+        result = subprocess.run([NOTIFY, text], timeout=180, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def check(now: datetime | None = None) -> int:
+    now = now or datetime.now(UTC)
+    found = problems()
+    previous = load_state()
+    current = {}
+    alerts = []
+    for key in found:
+        entry = previous.get(key)
+        if entry is None:
+            current[key] = {"since": now.strftime("%Y-%m-%d %H:%M UTC"), "sent": False}
+        else:
+            current[key] = entry.copy()
+            if not entry.get("sent"):
+                alerts.append(key)
+    recovered = sorted(
+        key for key, entry in previous.items() if key not in found and entry.get("sent")
+    )
+    lines = [
+        f"Home Lab: {key} differs from the installed homelab-v2 commit (since {current[key]['since']})."
+        for key in alerts
+    ] + [f"Home Lab: {key} matches the installed commit again." for key in recovered]
+    delivered = bool(lines) and send("\n".join(lines))
+    if delivered:
+        for key in alerts:
+            current[key]["sent"] = True
+    else:
+        current.update({key: previous[key] for key in recovered})
+    save_state(current)
+    print(
+        f"homelab-drift: {len(found)} open, {len(alerts)} new, {len(recovered)} recovered"
+        + ("" if delivered or not lines else ", send failed"),
+        file=sys.stderr,
+    )
+    return 0 if delivered or not lines else 1
+
+
+def main() -> int:
+    if not os.path.ismount(VOLUME) or not CHECKOUT.is_dir():
+        return 0
+    try:
+        return check()
+    except OSError as error:
+        print(f"homelab-drift: check failed ({error.__class__.__name__})", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,11 @@
+[Unit]
+Description=Home Lab node file drift check hourly
+Documentation=https://github.com/TelesforoAleix/homelab-v2
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+Unit=homelab-drift.service
+
+[Install]
+WantedBy=timers.target

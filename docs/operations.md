@@ -192,6 +192,37 @@ sudo systemctl start homelab-health.service
 To roll back, `sudo systemctl disable --now homelab-health.timer`, then remove the script, the
 units, `/etc/homelab-health` and `/var/lib/homelab-health` and reload units.
 
+## Node file drift
+
+`homelab-drift.timer` checks the checkout's regular `node/` files against their installed
+paths ten minutes after boot and hourly. It compares content SHA-256; for `/etc/fstab` and
+`/etc/crypttab`, every non-empty repository line must occur in the installed file, which may
+contain extra lines. Missing, non-regular or unreadable installed files differ. A drift seen
+on two consecutive checks is sent once; a recovery follows when it matches again. Failed sends
+are retried. Open drifts are in `/var/lib/homelab-drift/state.json` (`0600`). A locked data
+volume or missing checkout skips the check.
+
+From the checkout, show each diff before installing (exit 1 means different; other errors stop
+installation), then install the script, notifier and units:
+
+```bash
+sudo diff -u /usr/local/sbin/homelab-drift node/usr/local/sbin/homelab-drift
+sudo diff -u /usr/local/sbin/homelab-notify.sh node/usr/local/sbin/homelab-notify.sh
+sudo diff -u /etc/systemd/system/homelab-drift.service node/etc/systemd/system/homelab-drift.service
+sudo diff -u /etc/systemd/system/homelab-drift.timer node/etc/systemd/system/homelab-drift.timer
+sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-drift /usr/local/sbin/homelab-drift
+sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-notify.sh /usr/local/sbin/homelab-notify.sh
+sudo install -m 0644 -o root -g root node/etc/systemd/system/homelab-drift.service node/etc/systemd/system/homelab-drift.timer /etc/systemd/system/
+sudo systemd-analyze verify /etc/systemd/system/homelab-drift.service /etc/systemd/system/homelab-drift.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now homelab-drift.timer
+sudo systemctl start homelab-drift.service
+sudo systemd-analyze security homelab-drift.service --no-pager
+```
+
+For a new file, compare with `/dev/null` instead of its missing installed path. Follow the
+backup and validation steps in [Installing host files](host-files.md#steps).
+
 ## Rebuilding the node
 
 Recovery is a rebuild from sources. No node backup exists or will be made. Host files come
@@ -417,6 +448,7 @@ SSH accounts work through Tailscale.
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-queue-notice /usr/local/sbin/homelab-queue-notice
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-image-cost-notice /usr/local/sbin/homelab-image-cost-notice
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-health /usr/local/sbin/homelab-health
+   sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-drift /usr/local/sbin/homelab-drift
    sudo install -d -m 0755 -o root -g root /etc/homelab-health
    sudo install -m 0644 -o root -g root node/etc/homelab-health/watch.json /etc/homelab-health/watch.json
    sudo install -d -m 0700 -o root -g root /var/lib/homelab-copy
@@ -447,6 +479,7 @@ SSH accounts work through Tailscale.
    sudo systemd-analyze --generators=yes verify /etc/systemd/system/homelab.service /etc/systemd/system/homelab-data.target /etc/systemd/system/homelab-notify@.service /etc/systemd/system/homelab-watchdog.service /etc/systemd/system/homelab-watchdog.timer /etc/systemd/system/homelab-telegram-bot.service /etc/systemd/system/homelab-bot-data-ready.service /etc/systemd/system/homelab-bot-data-released.service /etc/systemd/system/wifi-powersave-off.service /etc/systemd/system/homelab-copy-reminder.service /etc/systemd/system/homelab-copy-reminder.timer /etc/systemd/system/homelab-context-refresh.service /etc/systemd/system/homelab-context-refresh.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-image-cost-notice.service /etc/systemd/system/homelab-image-cost-notice.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-health.service /etc/systemd/system/homelab-health.timer
+   sudo systemd-analyze verify /etc/systemd/system/homelab-drift.service /etc/systemd/system/homelab-drift.timer
    sudo rm -f /etc/systemd/system/homelab-offsite.service.d/hotfix-tar.conf
    sudo systemd-analyze verify /etc/systemd/system/homelab-offsite.service /etc/systemd/system/homelab-offsite.timer
    sudo systemctl daemon-reload
@@ -545,7 +578,7 @@ SSH accounts work through Tailscale.
    sudo systemctl disable docker.service docker.socket containerd.service
    sudo systemctl enable --now tailscaled.service chrony.service wifi-powersave-off.service
    sudo systemctl enable homelab-telegram-bot.service homelab-bot-data-ready.service homelab-watchdog.timer homelab-copy-reminder.timer homelab-context-refresh.service homelab-context-refresh.timer homelab-image-cost-notice.timer homelab-dump.timer homelab-health.timer
-   sudo systemctl enable homelab-offsite.timer
+   sudo systemctl enable homelab-offsite.timer homelab-drift.timer
    sudo ufw default deny incoming
    sudo ufw default allow outgoing
    sudo ufw default deny routed
