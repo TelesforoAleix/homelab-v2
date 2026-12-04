@@ -81,6 +81,10 @@ The health and migration arrays are argv, run inside the first service; an empty
 skips migration and dump. No host shell interprets these arrays. Paths are literal relative
 paths without traversal, options, globs or symlinks. Compose and Dockerfile paths are relative
 to the fixed `/opt/homelab-deployer` root and must end in `compose.yaml` and `Dockerfile`.
+On install, after guard and review checks, the helper compares each installed file with the
+source file of the same name at the repository root, when present. A digest mismatch refuses
+the install before building: the installed copy is the owner’s gate on build changes.
+Rollback does not make this comparison.
 The helper rejects unknown fields and unsafe types, modes, owners, symlinks and tar members.
 Archive member names also allow `@` for systemd template units; manifest paths retain their
 stricter character rule.
@@ -100,7 +104,8 @@ Its installed files are `/opt/homelab-deployer/factory/compose.yaml` and
 `/opt/homelab-deployer/factory/Dockerfile`, supplied by Factory's separate host installation.
 The manifest guards `.github`, `node`, `compose.yaml`, `Dockerfile`, `.dockerignore`,
 `cplane/install_host.py` and `cplane/installation.py`, in addition to the mandatory guards.
-This manifest can ship before Factory's host files; an install requires those files to exist.
+This manifest can ship before Factory's host files; an install requires those files to exist
+and match the corresponding root files in the reviewed source.
 
 ## Requests
 

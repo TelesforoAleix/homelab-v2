@@ -754,6 +754,18 @@ class Deployer:
                             application, old, target, "owner review required", changed
                         )
                 if operation == "install":
+                    for key, name in (("dockerfile", "Dockerfile"), ("compose", "compose.yaml")):
+                        host = ROOT / config[key]
+                        if name in inventory and (
+                            hashlib.sha256(protected_read(host)).hexdigest()
+                            != inventory[name]["sha"]
+                        ):
+                            return self.refused(
+                                application,
+                                old,
+                                target,
+                                f"host copy differs: {name}; copy the reviewed file to {host}",
+                            )
                     ok, _ = run(
                         [
                             "/usr/bin/docker",

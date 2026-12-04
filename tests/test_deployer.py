@@ -351,6 +351,46 @@ def test_approval_must_belong_to_this_merge_pr(env, updates):
     assert install(env)["result"] == "owner review required"
 
 
+@pytest.mark.parametrize("name", ["Dockerfile", "compose.yaml"])
+def test_install_refuses_different_host_copy_before_build(env, name):
+    assert install(env)["ok"]
+    env.github.sources[B] = archive({SOURCE_HEALTH: b"healthy\n", name: b"different"})
+    start = len(env.docker.calls)
+    host = d.ROOT / "test-app" / name
+    reason = f"host copy differs: {name}; copy the reviewed file to {host}"
+    assert install(env, B)["result"] == reason
+    assert record(env)["result"] == reason
+    assert record(env)["current"] == A
+    assert env.docker.current == A
+    assert not (d.STATE / "test-app.intent").exists()
+    assert not any(args[1] == "build" or "up" in args for args, _ in env.docker.calls[start:])
+
+
+def test_install_with_matching_root_files(env):
+    files = {SOURCE_HEALTH: b"healthy\n"}
+    for name in ("Dockerfile", "compose.yaml"):
+        files[name] = (d.ROOT / "test-app" / name).read_bytes()
+    env.github.sources[A] = archive(files)
+    assert install(env)["result"] == "installed"
+
+
+def test_install_without_root_dockerfile(env):
+    env.github.sources[A] = archive({SOURCE_HEALTH: b"healthy\n"})
+    assert install(env)["result"] == "installed"
+
+
+def test_rollback_ignores_different_root_host_files(env):
+    assert install(env)["ok"]
+    assert install(env, B)["ok"]
+    env.github.sources[A] = archive(
+        {SOURCE_HEALTH: b"healthy\n", "Dockerfile": b"different", "compose.yaml": b"different"}
+    )
+    start = len(env.docker.calls)
+    assert rollback(env)["result"] == "rolled back"
+    assert env.docker.current == A
+    assert not any(args[1] == "build" or "run" in args for args, _ in env.docker.calls[start:])
+
+
 def test_build_failure_does_not_write_intent_or_switch(env):
     install(env)
     env.docker.fail.add(("build", B))
