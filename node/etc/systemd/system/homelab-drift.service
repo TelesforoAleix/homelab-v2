@@ -1,0 +1,51 @@
+[Unit]
+Description=Home Lab node file drift check
+After=homelab.service network-online.target
+OnFailure=homelab-notify@drift.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/homelab-drift
+# The other notifying units read the TPM-sealed token (directly, or through
+# their credential.conf drop-ins); the rebuild creates only token.cred.
+LoadCredentialEncrypted=bot-token:/etc/homelab-telegram-bot/token.cred
+StateDirectory=homelab-drift
+StateDirectoryMode=0700
+TimeoutStartSec=300
+UMask=0077
+
+# --- Privilege -------------------------------------------------------------
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# --- Filesystem ------------------------------------------------------------
+# Only the state directory is writable (StateDirectory= adds it).
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+
+# --- Kernel and system -----------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+# --- Network ---------------------------------------------------------------
+RestrictAddressFamilies=AF_INET AF_INET6
+
+# --- System calls ----------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @obsolete @mount @swap @reboot @raw-io @debug @module @cpu-emulation
+SystemCallErrorNumber=EPERM
