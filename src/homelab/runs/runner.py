@@ -583,7 +583,10 @@ def work(task):
                     readings[harness] = (
                         slices.codex_usage(folder) if harness == "codex" else cache.read()
                     )
-                except launcher.Refused:
+                except launcher.Refused as error:
+                    if str(error) != "launcher_unavailable":
+                        logger.warning("usage probe refused reason=%s", error)
+                        raise Refused("sandbox_error") from error
                     readings[harness] = None
             return readings[harness]
 

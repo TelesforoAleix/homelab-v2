@@ -377,3 +377,41 @@ def test_fence_subnets_are_fixed_and_do_not_overlap_stack():
     assert not internal.overlaps(egress)
     for network in (internal, egress):
         assert all(not network.overlaps(ip_network(subnet)) for subnet in stack_subnets)
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_probe_checks_launcher_image_approval(tmp_path, monkeypatch, capsys, approved):
+    loader = importlib.machinery.SourceFileLoader(
+        "check_fence", str(ROOT / "node/usr/local/sbin/homelab-check-fence")
+    )
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    probe = importlib.util.module_from_spec(spec)
+    loader.exec_module(probe)
+    monkeypatch.setattr(probe, "LAUNCHER_CONFIG", tmp_path)
+    (tmp_path / "images").write_text("sha256:abc\n" if approved else "sha256:other\n")
+    results = iter(
+        [
+            SimpleNamespace(returncode=0),
+            SimpleNamespace(returncode=0),
+            SimpleNamespace(returncode=1, stderr="403"),
+            SimpleNamespace(returncode=1),
+        ]
+    )
+    monkeypatch.setattr(probe, "curl", lambda *args: next(results))
+    monkeypatch.setattr(
+        probe.subprocess,
+        "run",
+        lambda *a, **k: SimpleNamespace(returncode=0, stdout="sha256:abc\n"),
+    )
+    if approved:
+        probe.check_fence()
+        assert capsys.readouterr().out.splitlines()[-1] == "PASS: launcher approves homelab-fence:1"
+    else:
+        with pytest.raises(
+            SystemExit,
+            match=(
+                "FAIL: launcher does not approve homelab-fence:1; "
+                "add its id to /etc/homelab-launcher/images"
+            ),
+        ):
+            probe.check_fence()

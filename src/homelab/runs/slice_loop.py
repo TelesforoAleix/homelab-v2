@@ -83,7 +83,10 @@ class Service:
                                 if harness == "codex"
                                 else self.cache.read()
                             )
-                        except launcher.Refused:
+                        except launcher.Refused as error:
+                            if str(error) != "launcher_unavailable":
+                                logger.warning("usage probe refused reason=%s", error)
+                                raise
                             readings[harness] = None
                     return readings[harness]
 
@@ -119,7 +122,10 @@ class Service:
                             if selected.harness == "codex"
                             else self.cache.read()
                         )
-                    except launcher.Refused:
+                    except launcher.Refused as error:
+                        if str(error) != "launcher_unavailable":
+                            logger.warning("usage probe refused reason=%s", error)
+                            raise
                         current = None
                     reset = (
                         current.reset
