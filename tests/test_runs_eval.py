@@ -482,7 +482,7 @@ def test_marked_whole_run_keeps_conversation_state(
     reply = CLIENT.post(
         f"/v1/runs/{run_id}/messages",
         headers=HEADERS,
-        json={"contract": 1, "message_id": "answer", "text": "Continue"},
+        json={"message_id": "answer", "text": "Continue"},
     )
     assert reply.status_code == 200
     assert reply.json()["status"] == ("waiting" if kind == "usage_limit" else "queued")

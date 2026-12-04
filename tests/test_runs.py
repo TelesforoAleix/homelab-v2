@@ -23,7 +23,6 @@ OTHER = {"Authorization": "Bearer other-fixture"}
 
 def body(**changes):
     return {
-        "contract": 1,
         "request_id": "ticket-1",
         "attribution": {"case": "one"},
         "repository": "example/repo",
@@ -155,7 +154,7 @@ def test_scopes_and_application_isolation(api):
         response = CLIENT.post(
             f"/v1/runs/{run_id}/{suffix}",
             headers=OTHER,
-            json={"contract": 1, "message_id": "one", "text": "reply"},
+            json={"message_id": "one", "text": "reply"},
         )
         assert response.status_code == 404
     assert post(headers={"Authorization": "Bearer reader-fixture"}).status_code == 403
@@ -234,7 +233,7 @@ def test_messages_not_resumable(api):
     response = CLIENT.post(
         f"/v1/runs/{run_id}/messages",
         headers=HEADERS,
-        json={"contract": 1, "message_id": "reply", "text": MARKER},
+        json={"message_id": "reply", "text": MARKER},
     )
     assert response.status_code == 409 and response.json()["error"] == "not_resumable"
 
@@ -473,16 +472,16 @@ def test_retry_with_and_without_contract_returns_the_first_run(api):
     from homelab.tasks.runs import fingerprint, request_document
 
     without = body()
-    del without["contract"]
     assert fingerprint(RunRequest.model_validate(without)) == fingerprint(
-        RunRequest.model_validate(body())
+        RunRequest.model_validate(body(contract=1))
     )
     assert request_document(RunRequest.model_validate(without))["contract"] == 1
     first = post()
     assert first.status_code == 201
     retried = post(without)
     assert retried.status_code == 200 and retried.json()["run_id"] == first.json()["run_id"]
-    assert post().json()["run_id"] == first.json()["run_id"]
+    assert post(body(contract=1)).json()["run_id"] == first.json()["run_id"]
+    assert post(body(work={"goal": "changed"})).status_code == 409
     assert api.execute("SELECT count(*) FROM homelab_runs").fetchone() == (1,)
     stored = api.execute("SELECT request->>'contract' FROM homelab_runs").fetchone()
     assert stored == ("1",)
@@ -495,8 +494,8 @@ def test_fingerprint_of_absent_contract_matches_a_stored_one():
     from homelab.tasks.runs import fingerprint
 
     without = body()
-    del without["contract"]
     stored = RunRequest.model_validate(body()).model_dump()
+    stored["contract"] = 1
     del stored["work"]["overlay"]
     digest = hashlib.sha256(
         json.dumps(stored, sort_keys=True, separators=(",", ":")).encode()

@@ -74,7 +74,10 @@ def test_nested_and_list_unknown_fields():
         "$.eval.executor.extra",
     ]
     assert walked(body()) == []
-    assert walked({"contract": 1, "message_id": "m", "text": "t", "note": 1}, Message) == ["$.note"]
+    assert walked({"contract": 1, "message_id": "m", "text": "t", "note": 1}, Message) == [
+        "$.contract",
+        "$.note",
+    ]
     assert walked([1, 2]) == [] and contract_usage.unknown_fields(RunRequest, b"{") == []
 
 
@@ -126,7 +129,7 @@ def test_refusal_names_contract_field_and_schema(keys, document, field, caplog):
     assert MARKER not in response.text + caplog.text
 
 
-def counts(database, shape="base"):
+def counts(database, shape="unversioned"):
     return dict(
         database.execute(
             """SELECT operation, count FROM homelab_contract_usage
@@ -151,12 +154,11 @@ def test_counters_for_each_operation(api):
     assert post(body(priority="x")).status_code == 422
     assert CLIENT.post(f"/v1/runs/{run_id}/cancel", headers=OTHER).status_code == 404
     assert CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS).status_code == 200
-    assert counts(api) == dict(zip(OPERATIONS[:2], (2, 1), strict=True))
-    assert counts(api, "unversioned") == {OPERATIONS[2]: 1}
+    assert counts(api) == dict(zip(OPERATIONS, (2, 1, 1), strict=True))
     fields = api.execute(
         "SELECT operation, field, count FROM homelab_contract_unknown_fields"
     ).fetchall()
-    assert fields == [(OPERATIONS[1], "$.note", 1)]
+    assert set(fields) == {(OPERATIONS[1], "$.contract", 1), (OPERATIONS[1], "$.note", 1)}
     stored = api.execute("SELECT to_jsonb(r)::text FROM homelab_contract_unknown_fields r")
     assert all(MARKER not in row[0] for row in stored.fetchall())
 
@@ -191,7 +193,10 @@ def test_usage_endpoint(writer):
     assert [
         (row["application"], row["operation"], row["shape"], row["count"])
         for row in document["shapes"]
-    ] == [("factory", "POST /v1/runs", "base", 1), ("other", "POST /v1/runs", "base", 1)]
+    ] == [
+        ("factory", "POST /v1/runs", "unversioned", 1),
+        ("other", "POST /v1/runs", "unversioned", 1),
+    ]
     assert [(row["application"], row["field"]) for row in document["unknown_fields"]] == [
         ("factory", "$.unknown")
     ]
@@ -202,42 +207,34 @@ def test_usage_endpoint(writer):
     assert CLIENT.get("/v1/contracts/usage").status_code == 401
 
 
-def unversioned(**changes):
-    document = body(**changes)
-    del document["contract"]
-    return document
+def test_request_and_message_shapes_ignore_legacy_contract():
+    for document, model, operation in (
+        (body(), RunRequest, OPERATIONS[0]),
+        ({"message_id": "m", "text": "t"}, Message, OPERATIONS[1]),
+    ):
+        for extra in ({}, {"contract": 1}):
+            value = {**document, **extra}
+            assert contract_usage.shape(operation, model.model_validate(value)) == "unversioned"
+            assert walked(value, model) == (["$.contract"] if extra else [])
 
 
-def test_shape_follows_the_contract_field():
-    with_field = RunRequest.model_validate(body())
-    without = RunRequest.model_validate(unversioned())
-    assert without.contract is None
-    assert contract_usage.shape("POST /v1/runs", with_field) == "base"
-    assert contract_usage.shape("POST /v1/runs", without) == "unversioned"
-    message = Message.model_validate({"message_id": "m", "text": "t"})
-    assert contract_usage.shape("POST /v1/runs/{run_id}/messages", message) == "unversioned"
-    assert contract_usage.shape("POST /v1/runs/{run_id}/cancel", None) == "unversioned"
-
-
-@pytest.mark.parametrize("version", [2, "1", True, None, 1.0])
-def test_present_contract_must_be_integer_one(keys, version, caplog):
-    response = post(body(contract=version))
-    assert response.status_code == 422
-    assert response.json()["field"] == "$.contract"
-    with pytest.raises(ValueError):
-        Message.model_validate({"contract": version, "message_id": "m", "text": "t"})
-
-
-def test_request_without_contract_is_counted_unversioned(api):
-    created = post(unversioned())
+def test_legacy_contract_is_unknown_and_unversioned(api):
+    assert Message.model_validate({"message_id": "m", "text": "t"})
+    assert Message.model_validate({"contract": 1, "message_id": "m", "text": "t"})
+    created = post(body(contract=1))
     assert created.status_code == 201
-    record = CLIENT.get(f"/v1/runs/{created.json()['run_id']}", headers=HEADERS).json()
-    assert record["contract"] == 1
-    assert post(body(request_id="ticket-2", branch="work/other")).status_code == 201
-    assert counts(api, "unversioned") == {"POST /v1/runs": 1}
-    assert counts(api) == {"POST /v1/runs": 1}
-    document = CLIENT.get("/v1/contracts/usage", headers=HEADERS).json()
-    assert {(row["operation"], row["shape"], row["count"]) for row in document["shapes"]} == {
-        ("POST /v1/runs", "base", 1),
-        ("POST /v1/runs", "unversioned", 1),
-    }
+    run_id = created.json()["run_id"]
+    assert (
+        CLIENT.post(
+            f"/v1/runs/{run_id}/messages",
+            headers=HEADERS,
+            json={"contract": 1, "message_id": "m", "text": "t"},
+        ).status_code
+        == 409
+    )
+    assert counts(api) == {OPERATIONS[0]: 1, OPERATIONS[1]: 1}
+    assert set(
+        api.execute("SELECT operation, field FROM homelab_contract_unknown_fields").fetchall()
+    ) == {(OPERATIONS[0], "$.contract"), (OPERATIONS[1], "$.contract")}
+    assert contract_usage.shape(OPERATIONS[2], None) == "unversioned"
+    assert CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS).json()["contract"] == 1

@@ -258,7 +258,6 @@ class Rehearsal:
     def submit(self, target, goal, *, role="slice", mode="write", allowed=None, eval=None):
         repository, branch, base = target
         document = {
-            "contract": 1,
             "request_id": "rehearsal-" + uuid4().hex,
             "attribution": {"probe": "runs-rehearsal"},
             "repository": repository,
@@ -340,7 +339,7 @@ class Rehearsal:
         assert first["status"] == "question" and len(first["attempts"]) == 1
         session = self.node.session(run_id)
         assert session
-        message = {"contract": 1, "message_id": "answer", "text": "Report rehearsal."}
+        message = {"message_id": "answer", "text": "Report rehearsal."}
         for _ in range(2):
             status, _ = self.node.api("POST", f"/v1/runs/{run_id}/messages", message)
             assert status == 200

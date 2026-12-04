@@ -29,11 +29,7 @@ def schema_hash() -> str:
 
 
 def shape(operation: str, body: BaseModel | None) -> str:
-    """The request shape counted for usage: `base` when the body carries `contract`, and
-    `unversioned` otherwise, including bodiless POSTs such as cancel. A later step removes
-    `base` once its count has been zero for 7 days."""
-    if body is not None and "contract" in body.model_fields_set:
-        return "base"
+    """Every request is counted as `unversioned`."""
     return "unversioned"
 
 

@@ -19,13 +19,11 @@ none, as the published schemas say. Invalid types return
 returns `400 asset_hash_mismatch`. Asset digests cover UTF-8 text. Serialized assets together
 are limited to 200,000 UTF-8 bytes, with at most 32 entries. Requests are bounded to 4 MiB.
 
-`contract` is optional in request and message bodies and will be removed from them in a later
-step; when present it must be the integer `1`, and `null`, strings and other numbers are refused.
-A retry with or without it compares equal. Every answer still carries `"contract": 1`.
+Request and message bodies do not include `contract`. A legacy field is ignored and recorded as
+unknown; a retry with or without it compares equal. Every answer still carries `"contract": 1`.
 
 ```json
 {
-  "contract": 1,
   "request_id": "example-ticket-1",
   "attribution": {"client": "factory"},
   "repository": "owner/scratch-repo",

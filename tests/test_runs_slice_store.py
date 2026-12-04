@@ -54,7 +54,7 @@ def test_messages_deduplicate_and_resume_same_copy_and_executor(enabled, status)
     }
     slices.complete(enabled, claimed, result, "same-session", [], {})
     endpoint = f"/v1/runs/{run_id}/messages"
-    message = {"contract": 1, "message_id": "one", "text": "Private answer"}
+    message = {"message_id": "one", "text": "Private answer"}
     assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
     assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
     resumed = slices.claim(enabled)
@@ -255,7 +255,7 @@ def test_service_fallback_and_message_resume_with_fake_launcher_and_github(
         assert first["commits"] == ["b" * 40]
         assert len(first["attempts"]) == 1
         endpoint = f"/v1/runs/{run_id}/messages"
-        message = {"contract": 1, "message_id": "answer", "text": "Private answer"}
+        message = {"message_id": "answer", "text": "Private answer"}
         assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
         assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
         service.run(slices.claim(enabled))
@@ -359,7 +359,7 @@ def test_message_during_usage_wait_keeps_reset_and_one_scheduled_turn(enabled):
         {},
     )
     endpoint = f"/v1/runs/{run_id}/messages"
-    message = {"contract": 1, "message_id": "one", "text": "Answer after reset"}
+    message = {"message_id": "one", "text": "Answer after reset"}
     assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
     assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
     saved = api_runs.read("factory", run_id)
@@ -417,7 +417,7 @@ def test_removed_copy_can_resume_with_same_session(enabled, monkeypatch):
     monkeypatch.setattr(launcher, "request", lambda request: None)
     assert slices.sweep(enabled, now=datetime.now(UTC) + timedelta(days=4)) == 1
     assert not api_runs.read("factory", run_id)["resumable"]
-    message = {"contract": 1, "message_id": "fresh", "text": "Continue"}
+    message = {"message_id": "fresh", "text": "Continue"}
     assert (
         CLIENT.post(f"/v1/runs/{run_id}/messages", headers=HEADERS, json=message).status_code == 200
     )
@@ -438,7 +438,7 @@ def test_cancel_after_copy_removed_disables_fresh_resume(enabled, monkeypatch, s
     assert slices.sweep(enabled, now=datetime.now(UTC) + timedelta(days=4)) == 1
     response = CLIENT.post(f"/v1/runs/{run_id}/cancel", headers=HEADERS)
     assert response.status_code == 200 and response.json()["status"] == "cancelled"
-    message = {"contract": 1, "message_id": "after-cancel", "text": "Continue"}
+    message = {"message_id": "after-cancel", "text": "Continue"}
     assert (
         CLIENT.post(f"/v1/runs/{run_id}/messages", headers=HEADERS, json=message).status_code == 409
     )
@@ -456,7 +456,7 @@ def test_sweep_keeps_busy_record_and_uses_last_turn_end(enabled, monkeypatch):
     # A newer administrative finished timestamp does not extend the last turn's life.
     enabled.execute("UPDATE homelab_task_attempts SET ended_at = now() - interval '4 days'")
     assert slices.sweep(enabled) == 1
-    message = {"contract": 1, "message_id": "answer", "text": "Continue"}
+    message = {"message_id": "answer", "text": "Continue"}
     assert (
         CLIENT.post(f"/v1/runs/{run_id}/messages", headers=HEADERS, json=message).status_code == 200
     )
@@ -476,7 +476,7 @@ def test_service_reprepares_removed_copy_and_resumes_session(enabled, monkeypatc
     slices.complete(enabled, saved, {"status": "done", "resumable": True}, "session", [], {})
     monkeypatch.setattr(execute.launcher, "request", lambda request: None)
     assert slices.sweep(enabled, now=datetime.now(UTC) + timedelta(days=4)) == 1
-    message = {"contract": 1, "message_id": "answer", "text": "Continue"}
+    message = {"message_id": "answer", "text": "Continue"}
     assert (
         CLIENT.post(f"/v1/runs/{run_id}/messages", headers=HEADERS, json=message).status_code == 200
     )
@@ -521,7 +521,7 @@ def test_removed_escalated_copy_keeps_branch_exclusion_and_dependency_resume(ena
     assert slices.sweep(enabled, now=datetime.now(UTC) + timedelta(days=4)) == 1
     assert post(body(role="slice", request_id="other")).status_code == 409
     submitted(enabled, request_id="dependent", after=["ticket-1"])
-    message = {"contract": 1, "message_id": "answer", "text": "Continue"}
+    message = {"message_id": "answer", "text": "Continue"}
     assert (
         CLIENT.post(f"/v1/runs/{run_id}/messages", headers=HEADERS, json=message).status_code == 200
     )
@@ -551,7 +551,7 @@ def test_removal_does_not_admit_two_pending_messages_at_usage_reset(enabled, mon
     monkeypatch.setattr(launcher, "request", lambda request: None)
     assert slices.sweep(enabled, now=datetime.now(UTC) + timedelta(days=4)) == 1
     endpoint = f"/v1/runs/{run_id}/messages"
-    message = {"contract": 1, "message_id": "one", "text": "Continue"}
+    message = {"message_id": "one", "text": "Continue"}
     assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
     assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
     assert (
