@@ -449,3 +449,47 @@ def test_unparseable_usage_defers_ticket(tmp_path, monkeypatch):
     monkeypatch.setattr(slices, "codex_usage", lambda _: usage.codex_reading("invalid", 10000))
     monkeypatch.setattr(slices, "claude_probe", lambda _: None)
     assert runner.work({"level": "light", "next_attempt": 1}) == ("waiting", 13600, [])
+
+
+@pytest.mark.parametrize("after_turn", [False, True])
+def test_launcher_unavailable_usage_probe_waits_ticket(tmp_path, monkeypatch, caplog, after_turn):
+    now = 1_800_000_000
+    monkeypatch.setattr(runner, "RUNS", tmp_path)
+    monkeypatch.setattr(runner.time, "time", lambda: now)
+    monkeypatch.setattr(
+        runner,
+        "load_executors",
+        lambda: {"ticket": {"light": [Executor(harness="codex", model="fixture", effort="high")]}},
+    )
+    probes, turns, events = [], [], []
+
+    def probe(_):
+        probes.append(1)
+        if not after_turn or len(probes) == 2:
+            raise slices.launcher.Refused("launcher_unavailable")
+        return usage.Reading(0, now + 500, now)
+
+    def attempt(*args):
+        turns.append(1)
+        return "usage_limit", None, []
+
+    monkeypatch.setattr(slices, "codex_usage", probe)
+    monkeypatch.setattr(runner, "attempt", attempt)
+    monkeypatch.setattr(runner, "refuse_branch", lambda _: None)
+    monkeypatch.setattr(runner, "remove_copy", lambda _: None)
+    monkeypatch.setattr(runner, "record", events.append)
+    caplog.set_level("INFO", logger="homelab-runs")
+    runner.run_task(
+        {
+            "id": 1,
+            "job_id": 1,
+            "repository": "owner/repo",
+            "slice": "test",
+            "level": "light",
+            "next_attempt": 1,
+        }
+    )
+    assert len(turns) == int(after_turn)
+    assert events == [{"event": "defer_usage", "task_id": 1, "job_id": 1, "reset": now + 3600}]
+    assert "task waiting id=1 reason=usage_limit" in caplog.text
+    assert "sandbox_error" not in caplog.text

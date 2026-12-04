@@ -786,3 +786,71 @@ def test_usage_probe_refusal_fails_whole_run(tmp_path, monkeypatch, caplog, afte
         False,
     )
     assert "usage probe refused reason=launcher_refused" in caplog.text
+
+
+@pytest.mark.parametrize("after_turn", [False, True])
+def test_launcher_unavailable_usage_probe_waits_whole_run(tmp_path, monkeypatch, after_turn):
+    from contextlib import nullcontext
+
+    from homelab.runs import slice_loop
+
+    now = 1_800_000_000
+    monkeypatch.setattr(slice_loop.time, "time", lambda: now)
+
+    class Connection:
+        def transaction(self):
+            return nullcontext()
+
+        def execute(self, query, params):
+            deferred.append((query, params))
+
+    connection = Connection()
+    service = slice_loop.Service(lambda: nullcontext(connection), tmp_path)
+    selected = executor()
+    service.table = {"slice": {"light": [selected]}}
+    saved = {
+        "id": "fixture",
+        "session_id": None,
+        "harness_started": False,
+        "request": {"role": "slice", "level": "light", "repository": "owner/repo", "priority": 0},
+        "executor": selected.selection(),
+        "copy_ready": True,
+        "turn_id": "turn",
+        "job_id": 1,
+        "task_id": 1,
+    }
+    probes, turns, deferred, completed = [], [], [], []
+
+    def probe(*args, **kwargs):
+        probes.append(1)
+        if not after_turn or len(probes) == 2:
+            raise slices.launcher.Refused("launcher_unavailable")
+        return usage.Reading(0, now + 500, now)
+
+    def turn(*args, **kwargs):
+        turns.append(1)
+        return slices.waiting_state(now + 500), "session", [], {}
+
+    monkeypatch.setattr(slices, "codex_usage", probe)
+    monkeypatch.setattr(slice_loop.store, "begin", lambda *a: None)
+    monkeypatch.setattr(slice_loop.store, "prompt", lambda *a: "goal")
+    monkeypatch.setattr(slice_loop.store.runs, "lock", lambda *a: None)
+    monkeypatch.setattr(slice_loop.store, "finish_job", lambda *a: None)
+    monkeypatch.setattr(slice_loop.store, "enqueue", lambda *a, **k: None)
+    monkeypatch.setattr(slice_loop.store, "complete", lambda *a: completed.append(a))
+    monkeypatch.setattr(slices, "execute_turn", turn)
+    try:
+        service.run(saved)
+    finally:
+        service.close()
+    assert len(turns) == int(after_turn)
+    if after_turn:
+        assert not deferred and len(completed) == 1
+        result = completed[0][2]
+        assert result["status"] == "waiting" and result["status_reason"] == "usage_limit"
+        assert result["resume_at"] == datetime.fromtimestamp(now + 3600, UTC)
+    else:
+        assert not completed and len(deferred) == 1
+        query, params = deferred[0]
+        assert "status = 'waiting'" in query and "status_reason = 'usage_limit'" in query
+        assert params == (datetime.fromtimestamp(now + 3600, UTC), saved["id"])
