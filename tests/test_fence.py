@@ -2,6 +2,8 @@
 
 import importlib.machinery
 import importlib.util
+import re
+import tomllib
 from ipaddress import ip_network
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +18,21 @@ loader = importlib.machinery.SourceFileLoader(
 spec = importlib.util.spec_from_loader(loader.name, loader)
 fence = importlib.util.module_from_spec(spec)
 loader.exec_module(fence)
+
+
+def test_fence_uv_matches_required_version():
+    dockerfile = ROOT / "node/opt/homelab-fence/cli/Dockerfile"
+    pyproject = ROOT / "pyproject.toml"
+    match = re.search(r"^FROM ghcr\.io/astral-sh/uv:([^\s]+)", dockerfile.read_text(), re.M)
+    assert match, f"uv image tag missing from {dockerfile.relative_to(ROOT)}"
+    fence_version = match.group(1)
+    required = tomllib.loads(pyproject.read_text())["tool"]["uv"]["required-version"]
+    assert required.startswith("==")
+    required_version = required.removeprefix("==")
+    assert fence_version == required_version, (
+        f"{dockerfile.relative_to(ROOT)} uv {fence_version} differs from "
+        f"{pyproject.relative_to(ROOT)} required-version {required_version}"
+    )
 
 
 @pytest.fixture

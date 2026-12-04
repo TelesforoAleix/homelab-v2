@@ -4,10 +4,10 @@ RUN npm install --global @anthropic-ai/claude-code@2.1.318 @openai/codex@0.162.1
     && claude --version && codex --version \
     && npm cache clean --force
 
-FROM ghcr.io/astral-sh/uv:0.11.18 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
 FROM python:3.13-slim-bookworm
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git curl ca-certificates libstdc++6 \
+    && apt-get install -y --no-install-recommends git curl ca-certificates libstdc++6 libpq5 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 21000 homelab-fence \
     && useradd --uid 21000 --gid 21000 --home-dir /home/agent --create-home homelab-fence \

@@ -868,7 +868,7 @@ With the stack running, restore the execution path in this order. Each part's do
 the commands, diffs, probes and rollback.
 
 1. Install the CLI fence and the fixed launcher with its `task` profile, following
-   [Install the CLI fence](#install-the-cli-fence) and the sections after it. Task and CLI create/remove operations require root-owned
+   [Install the CLI fence](#install-the-cli-fence), including its current image, and the sections after it. Task and CLI create/remove operations require root-owned
    work/run roots: group or other write is accepted only with the sticky bit (including
    Factory's existing 1733 roots); other writable or non-root-owned roots are refused. Run `sudo python3 tests/launcher_task_probe.py` (14 checks),
    and add `--private` with the private-repository credentials for the fifteenth check.
@@ -886,6 +886,8 @@ the commands, diffs, probes and rollback.
    application’s host installation procedure, then retry the install.
 
 ### Install the CLI fence
+
+The fence's uv follows `required-version` in `pyproject.toml`, and a test keeps them equal.
 
 After merge and the owner's go, install from the committed tree on the node. Keep the old
 `factory-cli` command, images, proxy and networks installed for rollback. The new fence keeps
