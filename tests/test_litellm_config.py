@@ -120,6 +120,7 @@ def test_postgres_has_the_only_fixed_network_address():
     expected_subnets = {
         "default": "172.18.0.0/16",
         "models": "10.253.88.0/24",
+        "browse": "10.253.89.0/24",
         "tasks": "10.253.87.0/24",
         "packages": "172.26.0.0/16",
         "package-egress": "172.25.0.0/16",

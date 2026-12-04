@@ -806,3 +806,9 @@ existing private credentials without printing or changing them.
 `runs` uses configurations from merged `origin/main`; no configuration installation is needed.
 After a configuration change, run a ticket with `base` and check its `run.json` for the
 configuration hash and source commit.
+
+## The browser service
+
+The Playwright MCP browser service is pinned to version 0.0.86 by image digest in
+[Compose](../compose.yaml). It runs only on the internal `homelab-browse` network, with no
+published port or route out. Nothing uses it yet.

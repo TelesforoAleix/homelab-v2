@@ -265,6 +265,17 @@ services:
     logging:
       driver: journald
 
+  browser:
+    image: mcr.microsoft.com/playwright/mcp:latest@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
+    command: ["--port", "8931", "--host", "0.0.0.0", "--allowed-hosts", "browser", "--isolated", "--output-dir", "/tmp/output"]
+    networks: [browse]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    mem_limit: 2g
+    restart: unless-stopped
+
 secrets:
   gateway_api_key:
     file: ./secrets/gateway_api_key
@@ -303,3 +314,10 @@ networks:
     ipam:
       config:
         - subnet: 172.25.0.0/16
+  # The browser's isolated network has no route out.
+  browse:
+    name: homelab-browse
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.253.89.0/24

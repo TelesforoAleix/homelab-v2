@@ -246,8 +246,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      286,
-      292
+      297,
+      303
      ]
     },
     {
@@ -2245,8 +2245,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      268,
-      272
+      279,
+      283
      ]
     },
     {
@@ -2871,8 +2871,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      282,
-      282
+      293,
+      293
      ]
     }
    ]
@@ -3687,8 +3687,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      274,
-      305
+      285,
+      323
      ]
     }
    ]
@@ -4094,8 +4094,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      268,
-      272
+      279,
+      283
      ]
     },
     {
@@ -5930,6 +5930,31 @@
      ]
     }
    ]
+  },
+  {
+   "id": "ops-browser-stack",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1814,
+    1816
+   ],
+   "text": "The browser is installed with the stack and removed on rollback through Compose orphan removal.",
+   "sources": [
+    {
+     "path": "compose.yaml",
+     "lines": [
+      268,
+      277
+     ]
+    },
+    {
+     "path": "node/etc/systemd/system/homelab.service",
+     "lines": [
+      20,
+      21
+     ]
+    }
+   ]
   }
  ],
  "relations": [
@@ -6184,8 +6209,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      281,
-      285
+      292,
+      296
      ]
     }
    ],
@@ -6847,8 +6872,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      293,
-      299
+      304,
+      310
      ]
     },
     {
