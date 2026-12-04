@@ -403,7 +403,7 @@ SSH accounts work through Tailscale.
    sudo visudo -cf node/etc/sudoers.d/homelab-agent-v2
    sudo install -m 0440 -o root -g root node/etc/sudoers.d/homelab-agent-v2 /etc/sudoers.d/homelab-agent-v2
    sudo install -m 0644 -o root -g root node/etc/homelab-copy.recipient /etc/homelab-copy.recipient
-   sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-dump node/usr/local/sbin/homelab-restore-check /usr/local/sbin/
+   sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-dump node/usr/local/sbin/homelab-restore-check node/usr/local/sbin/homelab-restore-rehearsal /usr/local/sbin/
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-copy /usr/local/sbin/homelab-copy
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-inbox /usr/local/sbin/homelab-inbox
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-context /usr/local/sbin/homelab-context
@@ -1515,8 +1515,9 @@ it equals the streamed count. The object name and last-good record use one clock
 An upload, stream or size-check failure leaves the last-good record unchanged and fails the
 unit, which alerts through `homelab-notify@offsite.service`. A locked data volume also fails
 and alerts. A failed stream kills rclone before closing its input to prevent publishing a
-partial object; a killed multipart upload may leave uncommitted parts. No node command lists
-or deletes bucket objects or sets bucket retention. Originals should be idle during tar;
+partial object; a killed multipart upload may leave uncommitted parts. The rehearsal helper
+lists archive objects to select a copy. No node command deletes bucket objects or sets bucket
+retention. Originals should be idle during tar;
 this is not a transactional snapshot.
 
 The owner creates an R2 bucket with object lifecycle deletion after 30 days and a bucket
@@ -1687,6 +1688,104 @@ med-ask's originals directory is `root:10001` `2770`; preserve its file modes an
 replace an active application's originals. The owner should compare the first restore with
 the source before relying on the copies. Rebuild code and derived stores separately.
 
+
+## The restore rehearsal
+
+`homelab-restore-rehearsal` checks an offsite originals archive against the live originals
+and rehearses database and application recovery in isolation. It never decrypts on the node.
+Install from the merged node checkout, after the manual `git pull --ff-only` and the
+backup/diff steps in [Host files](host-files.md). For a new installation show
+`diff -u /dev/null node/usr/local/sbin/homelab-restore-rehearsal`; for an existing installation
+show `sudo diff -u /usr/local/sbin/homelab-restore-rehearsal node/usr/local/sbin/homelab-restore-rehearsal`.
+Only diff exit statuses 0 and 1 are acceptable. Then install:
+
+```sh
+sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-restore-rehearsal /usr/local/sbin/homelab-restore-rehearsal
+```
+
+On the owner's Mac, with `age` and SSH available, run this Bash pipeline. Enter the private
+identity from the password manager at the hidden prompt; it stays in shell memory and a
+local pipe. Keep shell tracing off. No identity reaches the node, a file, an argument or a
+log. `time` measures the entire pipeline, including download and decryption:
+
+```bash
+bash
+(
+  set +x
+  set -o pipefail
+  trap 'unset REHEARSAL_IDENTITY' EXIT
+  read -r -s -p 'age private identity: ' REHEARSAL_IDENTITY; printf '\n'
+  time ssh -T homelab-agent sudo -n homelab-restore-rehearsal fetch | \
+    age --decrypt --identity <(printf '%s\n' "$REHEARSAL_IDENTITY") | \
+    ssh -T homelab-agent sudo -n homelab-restore-rehearsal restore
+  REHEARSAL_STATUS=$?
+  unset REHEARSAL_IDENTITY
+  printf 'rehearsal pipeline exit status: %s\n' "$REHEARSAL_STATUS"
+  exit "$REHEARSAL_STATUS"
+)
+```
+
+`fetch` chooses the newest archive by its UTC object name and ignores probes; stderr holds
+only the selected name and encrypted size. To rehearse a specific copy, supply its name as
+`fetch homelab-originals-YYYY-MM-DD-HHMM.tar.age` and add
+`--object homelab-originals-YYYY-MM-DD-HHMM.tar.age` to `restore` in the same pipeline.
+This records that name in the report; otherwise `object` is null and the fetch stderr
+identifies the copy. A nonzero pipeline status means failure even if a report was printed.
+
+The steps run in this order and stop at the first failure, except an API startup timeout
+records an unchecked platform step and continues to the application command:
+
+1. **extract** requires an unlocked data volume with at least 10 GiB free, then extracts the
+   clear tar into a new root-only `0700` directory under `/srv/homelab/rehearsal/`. Unsafe
+   archive paths, external links and special devices are refused.
+2. **compare** walks `*-data/originals`. Files with the same size and modification time must
+   have matching SHA-256 hashes (modification times use the tar's second precision). Changed
+   files, files only in the copy and files only live are counted without failing. Symlinks are
+   compared as links, without reading their targets.
+3. **databases** finds the restored `*-data/originals/postgres` directory containing both
+   required database dump series and restores the newest of each into one temporary
+   `pgvector/pgvector:pg17` container. Older per-application dump folders are ignored.
+   `pg_restore --exit-on-error --no-owner` must succeed and both table lists must match live.
+   Each table's restored and live row counts are reported; differences do not fail.
+4. **platform** starts `homelab-api` against the restored database and checks for HTTP 200
+   from `/health` within 120 seconds. The generated setting `/etc/homelab/run-keys.json`
+   supplies the API's mandatory run-key configuration without authorizing any callers.
+   The helper creates this root-owned file inside the scratch folder and mounts it read-only
+   in the temporary API container only. It never reads or mounts live configuration under
+   `/etc/homelab`. Any further required setting must likewise use a generated, throwaway value
+   created inside the rehearsal; document its name and purpose here, never its value.
+   If the API still cannot start, the platform result is `not checked: <reason>` and the run
+   continues to the next step. Docker start failures still stop the run and trigger cleanup.
+5. **factory** uses the running runner's inspected image id, mounting only a passwordless
+   restored database URL file for `CPLANE_DATABASE_URL_FILE`. `cplane pending` must exit 0;
+   only its output line count is reported.
+6. **report** writes and prints JSON with the stamp, optional object name, each step's seconds,
+   result and counts, and total seconds. Persistent reports are root `0600` under
+   `/var/lib/homelab-rehearsal/` (`0700`). They contain no file contents, database rows or
+   paths inside originals directories. `passed`, `failed`, `skipped` and
+   `not checked: <reason>` describe each step. An unchecked platform makes the overall result
+   `partial` when the remaining checks pass; this completes with exit status 0 but does not
+   establish platform recovery. Any other failure returns nonzero. A full report filesystem
+   can prevent saving a report. Record the step times and the Mac's pipeline time after the
+   owner's run.
+
+All three containers share a new Docker `--internal` network with no published ports or
+attached live network. Images must already exist locally; container logging is disabled.
+The live Postgres container receives only table-list and count queries; live services keep
+running. Concurrent edits can change the informational file and row counts.
+After success, failure, SIGTERM, SIGHUP or an interrupt, containers, network and scratch data
+are removed. `restore --keep` deliberately retains them, including on failure, for inspection.
+If Docker is unavailable during removal, the command fails; retry cleanup once it recovers.
+Reports persist after cleanup. Remove one retained run with its report's stamp, or all runs:
+
+```sh
+sudo homelab-restore-rehearsal cleanup <STAMP>
+sudo homelab-restore-rehearsal cleanup
+```
+
+Cleanup selects only rehearsal-labelled Docker resources and rehearsal stamp directories.
+Rollback: run cleanup, then `sudo rm /usr/local/sbin/homelab-restore-rehearsal` (or restore the
+backed-up helper). No service restart is needed; copies and persistent reports remain.
 
 ## Management reads
 

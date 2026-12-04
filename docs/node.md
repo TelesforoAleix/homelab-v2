@@ -73,6 +73,9 @@ private identity remains in the owner's password manager. Credentials stay in a 
 rclone configuration on the node. Installation, retention and restore are in
 [Originals copy operations](operations.md#nightly-originals-copy-to-r2).
 
+The [restore rehearsal](operations.md#the-restore-rehearsal) checks an offsite copy and
+starts the restored databases and applications on an isolated network.
+
 ## Code context server
 
 The code context server is an on-demand Serena MCP container reached through the existing
