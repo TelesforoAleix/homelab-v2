@@ -409,7 +409,7 @@ def test_minute_copy_runbook_names_and_collision_guidance():
     assert "before another copy that day" not in weekly
     assert "'/Volumes/<COPY-VOLUME>/homelab-originals-YYYY-MM-DD-HHMM.tar.age'" in restore
     assert "tar -xpf - -C '/Volumes/<RESTORE-VOLUME>/restored-originals'" in restore
-    assert "read -r -s -p 'age private identity: ' COPY_IDENTITY" in restore
+    assert "read -rs 'COPY_IDENTITY?age private identity: '" in restore
 
 
 @pytest.mark.parametrize(
