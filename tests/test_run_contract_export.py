@@ -49,13 +49,7 @@ def test_document_holds_only_run_routes_with_their_schemas():
             assert response["content"]["application/json"]["schema"]
     for path, method in (("/v1/runs", "post"), ("/v1/runs/{run_id}/messages", "post")):
         schema = paths[path][method]["requestBody"]["content"]["application/json"]["schema"]
-        assert schema["additionalProperties"] is False and "contract" in schema["properties"]
-        # Optional, and never `null`: the published value is still the integer 1.
-        assert schema["properties"]["contract"] == {
-            "const": 1,
-            "title": "Contract",
-            "type": "integer",
-        }
-        assert "contract" not in schema["required"]
+        assert schema["additionalProperties"] is False
+        assert "contract" not in schema["properties"]
     assert "$ref" not in json.dumps(paths["/v1/runs"]["post"]["requestBody"])
     assert set(document["components"]["schemas"]) >= {"RunRecord", "RunPage", "ErrorBody"}

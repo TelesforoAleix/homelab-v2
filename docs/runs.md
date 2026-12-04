@@ -85,8 +85,8 @@ run state in one transaction, preserving marked conversation states against the 
 `src/homelab/api/contract_usage.py` counts what the run-api readers accept. After a body
 validates, `POST /v1/runs`, `POST /v1/runs/{run_id}/messages` and, after its ownership check,
 `POST /v1/runs/{run_id}/cancel` add one to `homelab_contract_usage`, keyed by contract
-(`run-api`), application, operation, shape and day. `shape` returns `base` for every request
-today. The same request's unknown fields, found by walking the raw JSON against the request
+(`run-api`), application, operation, shape and day. `shape` returns `unversioned` for every
+request. The same request's unknown fields, found by walking the raw JSON against the request
 models through nested models, lists and optional types (free-form dictionaries such as
 `attribution` are not walked), are upserted into `homelab_contract_unknown_fields` as paths
 such as `$.work.reviewer` or `$.assets[].note`, keyed by contract, application, operation and
