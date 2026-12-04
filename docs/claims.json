@@ -4286,8 +4286,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1607,
-    1609
+    1608,
+    1610
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4325,8 +4325,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1615,
-    1617
+    1616,
+    1618
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4350,8 +4350,8 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1619,
-    1619
+    1620,
+    1620
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
@@ -4368,8 +4368,8 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1631,
-    1631
+    1632,
+    1632
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
@@ -4386,8 +4386,8 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1632,
-    1637
+    1633,
+    1638
    ],
    "text": "A daily persistent timer alerts through the notifier when the last good copy by either path is more than two days old or missing.",
    "sources": [
@@ -4425,8 +4425,8 @@
    "id": "ops-manage-routes",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1696,
-    1696
+    1795,
+    1795
    ],
    "text": "The api serves /v1/manage/routes and /v1/manage/providers.",
    "sources": [
@@ -4450,8 +4450,8 @@
    "id": "ops-manage-providers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1707,
-    1708
+    1806,
+    1807
    ],
    "text": "Local provider checks call /models with a two-second timeout and cache the state for 30 seconds.",
    "sources": [
@@ -4475,8 +4475,8 @@
    "id": "ops-manage-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1709,
-    1709
+    1808,
+    1808
    ],
    "text": "documents() computes version as the SHA-256 digest of raw route table bytes.",
    "sources": [
@@ -5190,8 +5190,8 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1619,
-    1619
+    1620,
+    1620
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
@@ -5208,8 +5208,8 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1619,
-    1619
+    1620,
+    1620
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
@@ -5233,8 +5233,8 @@
    "id": "ops-manage-table-path",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1709,
-    1709
+    1808,
+    1808
    ],
    "text": "The route table the management documents hash is config/litellm.yaml (TABLE).",
    "sources": [
@@ -5355,8 +5355,8 @@
    "id": "offsite-config-private",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1528,
-    1531
+    1529,
+    1532
    ],
    "text": "Offsite configuration uses a Cloudflare S3 remote with no_check_bucket and no_head and a bucket alias, stored root-only in a 0700 directory and 0600 file.",
    "sources": [
@@ -5398,8 +5398,8 @@
    "id": "offsite-sandbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1535,
-    1537
+    1536,
+    1538
    ],
    "text": "The offsite service mounts credentials and data read-only, writes only its copy state, and keeps only CAP_DAC_READ_SEARCH.",
    "sources": [
@@ -5486,6 +5486,380 @@
      "lines": [
       88,
       92
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-fetch",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1728,
+    1729
+   ],
+   "text": "The rehearsal fetch selects the newest matching archive name, ignores probes, reports only name and size, and streams rclone cat using the private rclone configuration.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      22,
+      22
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      26,
+      26
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      59,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-extract",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1738,
+    1740
+   ],
+   "text": "Rehearsal extraction requires a mounted data volume and 10 GiB free, creates a 0700 scratch directory, and uses the tar data filter.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      82,
+      91
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-compare",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1741,
+    1744
+   ],
+   "text": "The rehearsal compares originals discovered by glob, checks SHA-256 for equal size and second-precision mtime, and counts changed, copy-only and live-only files without failing.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      103,
+      103
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      119,
+      123
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      126,
+      143
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-dumps",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1745,
+    1747
+   ],
+   "text": "The rehearsal discovers the restored originals/postgres folder containing both required dump series and selects the newest dump of each.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      27,
+      27
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      216,
+      222
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      257,
+      257
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-database-check",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1748,
+    1749
+   ],
+   "text": "Rehearsal pg_restore uses exit-on-error and no-owner; table lists must match live, and restored/live table counts are recorded without a count equality requirement.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      265,
+      267
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      275,
+      290
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-platform",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1750,
+    1751
+   ],
+   "text": "The rehearsal starts the API against the restored database and checks for HTTP 200 on /health within 120 seconds.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      309,
+      331
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-api-settings",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1752,
+    1755
+   ],
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      292,
+      307
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      525,
+      526
+     ]
+    }
+   ],
+   "text": "The root-only helper creates a throwaway run-key file authorizing no callers inside its scratch folder and mounts that file read-only only in the temporary API container."
+  },
+  {
+   "id": "rehearsal-api-unchecked",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1757,
+    1758
+   ],
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      327,
+      330
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      461,
+      467
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      482,
+      482
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      503,
+      503
+     ]
+    }
+   ],
+   "text": "An API startup timeout records not checked with a fixed reason and continues to the next step; if the other checks pass the report is partial and the command exits zero."
+  },
+  {
+   "id": "rehearsal-pending",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1759,
+    1761
+   ],
+   "text": "The rehearsal inspects the runner image id and runs cplane pending with a mounted passwordless restored database URL file, recording only the output line count.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      333,
+      345
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      354,
+      363
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-report",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1762,
+    1765
+   ],
+   "text": "Rehearsal reports contain stamp, optional object, step seconds/results/counts and total seconds, and are saved with mode 0600 under a private report directory before printing.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      21,
+      21
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      75,
+      79
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      440,
+      446
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      463,
+      480
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      481,
+      502
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-isolation",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1772,
+    1773
+   ],
+   "text": "Rehearsal containers use only the rehearsal network, never pull images, disable container logging and publish no ports; the network is internal.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      199,
+      213
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      227,
+      232
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-cleanup",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1776,
+    1778
+   ],
+   "text": "The rehearsal cleans its containers, network and scratch on exit, including failure and termination signals, unless keep is requested; removal errors fail the command.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      365,
+      403
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      447,
+      447
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      505,
+      512
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-cleanup-scope",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1786,
+    1786
+   ],
+   "text": "Cleanup validates stamps and selects only rehearsal-labelled Docker resources with exact rehearsal names, and scratch folders with valid rehearsal stamps.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      377,
+      389
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      406,
+      428
      ]
     }
    ]

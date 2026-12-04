@@ -41,3 +41,8 @@ script or node GitHub key.
 The directory and file mode of every repository directory under `node/` is in
 [Installed modes](operations.md#installed-modes), inside the rebuild procedure that applies
 them. Use those modes for every `sudo install`.
+
+The restore rehearsal helper `node/usr/local/sbin/homelab-restore-rehearsal` installs as
+`/usr/local/sbin/homelab-restore-rehearsal`, `root:root` `0755`, without a unit or restart.
+Its install, cleanup and rollback steps are in
+[The restore rehearsal](operations.md#the-restore-rehearsal).

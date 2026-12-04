@@ -1,0 +1,540 @@
+#!/usr/bin/env python3
+"""Rehearse an originals recovery without changing live services or receiving an age identity."""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tarfile
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path("/srv/homelab")
+REPORTS = Path("/var/lib/homelab-rehearsal")
+CONFIG = "/etc/homelab-copy/rclone.conf"
+LABEL = "homelab.restore-rehearsal"
+PREFIX = "homelab-rehearsal-"
+STAMP = re.compile(r"\d{8}T\d{6}Z-[a-f0-9]{16}")
+OBJECT = re.compile(r"homelab-originals-\d{4}-\d{2}-\d{2}-\d{4}\.tar\.age")
+DATABASES = ("homelab", "factory")
+LIVE = "homelab-postgres-1"
+TABLES = (
+    "SELECT coalesce(json_agg(json_build_array(schemaname, tablename) "
+    "ORDER BY schemaname, tablename), '[]'::json) FROM pg_catalog.pg_tables "
+    "WHERE schemaname NOT IN ('pg_catalog', 'information_schema') "
+    "AND schemaname NOT LIKE 'pg_toast%'"
+)
+STEPS = ("extract", "compare", "databases", "platform", "factory", "report")
+
+
+class PlatformNotChecked(Exception):
+    """The isolated API could not start with the rehearsal's generated settings."""
+
+
+def run(args, *, stdout=subprocess.PIPE, check=True, timeout=None, **kwargs):
+    # Reap the Docker client before cleanup, including when a signal interrupts a start.
+    with subprocess.Popen(args, stdout=stdout, stderr=subprocess.DEVNULL, **kwargs) as process:
+        try:
+            output, _ = process.communicate(timeout=timeout)
+        except BaseException:
+            process.kill()
+            process.wait()
+            raise
+        if check and process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, args)
+        return subprocess.CompletedProcess(args, process.returncode, output)
+
+
+def fetch(object_name=None):
+    if object_name is not None and not OBJECT.fullmatch(object_name):
+        raise ValueError()
+    command = ["rclone", "--config", CONFIG, "--log-level", "ERROR"]
+    entries = json.loads(run([*command, "lsjson", "--files-only", "offsite:"]).stdout)
+    objects = {
+        item["Path"]: item["Size"]
+        for item in entries
+        if not item.get("IsDir")
+        and OBJECT.fullmatch(item.get("Path", ""))
+        and type(item.get("Size")) is int
+        and item["Size"] > 0
+    }
+    selected = object_name or max(objects)
+    size = objects[selected]
+    print(json.dumps({"object": selected, "bytes": size}), file=sys.stderr, flush=True)
+    run([*command, "cat", "offsite:" + selected], stdout=sys.stdout.buffer)
+
+
+def private_directory(path):
+    if path.is_symlink():
+        raise ValueError()
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.chmod(0o700)
+
+
+def extract(scratch, source):
+    if not os.path.ismount(ROOT) or shutil.disk_usage(ROOT).free < 10 * 1024**3:
+        raise ValueError()
+    private_directory(scratch.parent)
+    scratch.mkdir(mode=0o700)
+    # The data filter prevents traversal, external links, devices and privileged modes.
+    # Ownership is deliberately root; the enclosing folder remains inaccessible to others.
+    with tarfile.open(fileobj=source, mode="r|*") as archive:
+        archive.extractall(scratch, filter="data")
+    scratch.chmod(0o700)
+    if not list(scratch.glob("*-data/originals")):
+        raise ValueError()
+    return {}
+
+
+def walk_error(error):
+    raise error
+
+
+def inventory(root):
+    files = {}
+    for folder in sorted(root.glob("*-data/originals")):
+        if not folder.is_dir() or folder.resolve() != folder:
+            raise ValueError()
+        for directory, folders, names in os.walk(folder, followlinks=False, onerror=walk_error):
+            # Count symlinks as files, hashing the link itself rather than its target.
+            links = [name for name in folders if (Path(directory) / name).is_symlink()]
+            folders[:] = [name for name in folders if name not in links]
+            for name in [*names, *links]:
+                path = Path(directory) / name
+                info = path.lstat()
+                if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+                    raise ValueError()
+                files[path.relative_to(root)] = (path, info)
+    return files
+
+
+def digest(path, info):
+    if stat.S_ISLNK(info.st_mode):
+        return hashlib.sha256(os.fsencode(os.readlink(path))).digest()
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").digest()
+
+
+def compare(scratch):
+    restored, live = inventory(scratch), inventory(ROOT)
+    counts = {"equal": 0, "changed_since_copy": 0, "only_copy": 0, "only_live": 0}
+    for key, (path, info) in restored.items():
+        if key not in live:
+            counts["only_copy"] += 1
+            continue
+        twin, twin_info = live[key]
+        if (info.st_size, int(info.st_mtime)) != (twin_info.st_size, int(twin_info.st_mtime)):
+            counts["changed_since_copy"] += 1
+            continue
+        if stat.S_IFMT(info.st_mode) != stat.S_IFMT(twin_info.st_mode) or digest(
+            path, info
+        ) != digest(twin, twin_info):
+            raise ValueError()
+        counts["equal"] += 1
+    counts["only_live"] = len(live.keys() - restored.keys())
+    return counts
+
+
+def identifier(value):
+    return '"' + value.replace('"', '""') + '"'
+
+
+def query(container, database, sql):
+    return (
+        run(
+            [
+                "docker",
+                "exec",
+                container,
+                "psql",
+                "-X",
+                "-qAt",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                "homelab",
+                "-d",
+                database,
+                "-c",
+                sql,
+            ]
+        )
+        .stdout.decode()
+        .strip()
+    )
+
+
+def wait_for(args, seconds):
+    deadline = time.monotonic() + seconds
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError()
+        try:
+            result = run(args, check=False, stdout=subprocess.DEVNULL, timeout=min(5, remaining))
+        except subprocess.TimeoutExpired:
+            continue
+        if result.returncode == 0:
+            return
+        time.sleep(min(1, max(0, deadline - time.monotonic())))
+
+
+class Rehearsal:
+    def __init__(self, stamp):
+        self.stamp = stamp
+        self.scratch = ROOT / "rehearsal" / stamp
+        self.network = PREFIX + stamp
+        self.postgres = self.network + "-postgres"
+        self.api = self.network + "-api"
+        self.factory = self.network + "-factory"
+
+    def container(self, name, *args):
+        return [
+            "docker",
+            "run",
+            "--pull",
+            "never",
+            "--name",
+            name,
+            "--label",
+            LABEL + "=" + self.stamp,
+            "--network",
+            self.network,
+            "--log-driver",
+            "none",
+            *args,
+        ]
+
+    def databases(self):
+        folders = list(self.scratch.glob("*-data/originals/postgres"))
+        # Never use older per-application dump folders; the platform dump folder has both.
+        folders = [
+            p for p in folders if all(list(p.glob(db + "-????-??-??.dump")) for db in DATABASES)
+        ]
+        if len(folders) != 1:
+            raise ValueError()
+        run(
+            [
+                "docker",
+                "network",
+                "create",
+                "--internal",
+                "--label",
+                LABEL + "=" + self.stamp,
+                self.network,
+            ]
+        )
+        data = self.scratch / "pgdata"
+        data.mkdir(mode=0o700)
+        run(
+            self.container(
+                self.postgres,
+                "-d",
+                "--mount",
+                f"type=bind,src={data},dst=/var/lib/postgresql/data",
+                "-e",
+                "POSTGRES_HOST_AUTH_METHOD=trust",
+                "-e",
+                "POSTGRES_USER=homelab",
+                "-e",
+                "POSTGRES_DB=homelab",
+                "pgvector/pgvector:pg17",
+            )
+        )
+        wait_for(["docker", "exec", self.postgres, "pg_isready", "-U", "homelab"], 60)
+        counts = {}
+        for database in DATABASES:
+            if database != "homelab":
+                run(["docker", "exec", self.postgres, "createdb", "-U", "homelab", database])
+            path = max(folders[0].glob(database + "-????-??-??.dump"))
+            with path.open("rb") as dump:
+                run(
+                    [
+                        "docker",
+                        "exec",
+                        "-i",
+                        self.postgres,
+                        "pg_restore",
+                        "--exit-on-error",
+                        "--no-owner",
+                        "-U",
+                        "homelab",
+                        "-d",
+                        database,
+                    ],
+                    stdin=dump,
+                )
+            restored = json.loads(query(self.postgres, database, TABLES))
+            live = json.loads(query(LIVE, database, TABLES))
+            if restored != live:
+                raise ValueError()
+            counts[database] = []
+            for schema, table in live:
+                sql = "SELECT count(*) FROM " + identifier(schema) + "." + identifier(table)
+                counts[database].append(
+                    {
+                        "schema": schema,
+                        "table": table,
+                        "restored": int(query(self.postgres, database, sql)),
+                        "live": int(query(LIVE, database, sql)),
+                    }
+                )
+        return counts
+
+    def platform(self):
+        # Created by this root-only helper, never copied from the host configuration.
+        keys = self.scratch / "run-keys.json"
+        with keys.open("x") as handle:
+            handle.write("[]\n")
+        keys.chmod(0o444)
+        run(
+            self.container(
+                self.api,
+                "-d",
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges",
+                "--mount",
+                f"type=bind,src={keys},dst=/etc/homelab/run-keys.json,readonly",
+                "-e",
+                f"HOMELAB_DATABASE_URL=postgresql://homelab@{self.postgres}/homelab",
+                "homelab-api",
+            )
+        )
+        try:
+            wait_for(
+                [
+                    "docker",
+                    "exec",
+                    self.api,
+                    "python",
+                    "-c",
+                    "import urllib.request; "
+                    "r = urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3); "
+                    "raise SystemExit(0 if r.status == 200 else 1)",
+                ],
+                120,
+            )
+        except TimeoutError:
+            raise PlatformNotChecked(
+                "API did not return HTTP 200 within 120 seconds using generated settings"
+            ) from None
+        return {"http_status": 200}
+
+    def pending(self):
+        image = (
+            run(["docker", "inspect", "--format", "{{.Image}}", "deployer-factory-runner-1"])
+            .stdout.decode()
+            .strip()
+        )
+        if not re.fullmatch(r"sha256:[a-f0-9]{64}", image):
+            raise ValueError()
+        url = self.scratch / "database-url"
+        # The URL has no password. Its parent is root 0700; the container's image user
+        # needs to read this single mounted file without access to the restored tree.
+        url.write_text(f"postgresql://homelab@{self.postgres}/factory\n")
+        url.chmod(0o444)
+        output = run(
+            self.container(
+                self.factory,
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges",
+                "--mount",
+                f"type=bind,src={url},dst=/run/rehearsal-database-url,readonly",
+                "-e",
+                "CPLANE_DATABASE_URL_FILE=/run/rehearsal-database-url",
+                "--entrypoint",
+                "cplane",
+                image,
+                "pending",
+            )
+        ).stdout
+        return {"lines": len(output.splitlines())}
+
+    def cleanup(self):
+        # Labels and exact names prevent removing resources belonging to live services.
+        if self.scratch.parent.is_symlink():
+            raise ValueError()
+        failed = False
+        for kind, name in [
+            ("container", self.factory),
+            ("container", self.api),
+            ("container", self.postgres),
+            ("network", self.network),
+        ]:
+            try:
+                template = "{{.Names}}" if kind == "container" else "{{.Name}}"
+                args = [
+                    "docker",
+                    kind,
+                    "ls",
+                    "--format",
+                    template,
+                    "--filter",
+                    "label=" + LABEL + "=" + self.stamp,
+                ]
+                if kind == "container":
+                    args.append("-a")
+                if name in run(args).stdout.decode().splitlines():
+                    removal = (
+                        ["docker", "rm", "-fv", name]
+                        if kind == "container"
+                        else ["docker", "network", "rm", name]
+                    )
+                    failed |= run(removal, check=False).returncode != 0
+            except (OSError, subprocess.SubprocessError):
+                failed = True
+        if self.scratch.is_symlink():
+            raise ValueError()
+        if self.scratch.exists():
+            shutil.rmtree(self.scratch)
+        if failed:
+            raise RuntimeError()
+
+
+def cleanup(stamp=None):
+    if stamp is not None and not STAMP.fullmatch(stamp):
+        raise ValueError()
+    stamps = {stamp} if stamp else set()
+    if stamp is None:
+        directory = ROOT / "rehearsal"
+        if directory.is_symlink():
+            raise ValueError()
+        if directory.exists():
+            stamps.update(p.name for p in directory.iterdir() if STAMP.fullmatch(p.name))
+        for args in (
+            ["container", "ls", "-a", "--format", "{{.Names}}"],
+            ["network", "ls", "--format", "{{.Name}}"],
+        ):
+            names = run(["docker", *args, "--filter", "label=" + LABEL]).stdout.decode()
+            for name in names.splitlines():
+                match = re.fullmatch(
+                    re.escape(PREFIX) + "(" + STAMP.pattern + ")(?:-postgres|-api|-factory)?", name
+                )
+                if match:
+                    stamps.add(match[1])
+    for item in sorted(stamps):
+        Rehearsal(item).cleanup()
+
+
+def interrupted(signum, frame):
+    raise InterruptedError()
+
+
+def restore(source, *, keep=False, object_name=None):
+    if object_name is not None and not OBJECT.fullmatch(object_name):
+        raise ValueError()
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:16]
+    rehearsal = Rehearsal(stamp)
+    report = {
+        "stamp": stamp,
+        "object": object_name,
+        "result": "failed",
+        "steps": {step: {"seconds": 0, "result": "skipped"} for step in STEPS},
+    }
+    start = time.monotonic()
+    previous = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGTERM, signal.SIGHUP)}
+    failure = None
+    partial = False
+    try:
+        for step, action in (
+            ("extract", lambda: extract(rehearsal.scratch, source)),
+            ("compare", lambda: compare(rehearsal.scratch)),
+            ("databases", rehearsal.databases),
+            ("platform", rehearsal.platform),
+            ("factory", rehearsal.pending),
+        ):
+            began = time.monotonic()
+            try:
+                counts = action()
+            except PlatformNotChecked as exc:
+                partial = True
+                report["steps"][step] = {
+                    "seconds": round(time.monotonic() - began, 3),
+                    "result": "not checked: " + str(exc),
+                }
+                continue
+            except (Exception, KeyboardInterrupt) as exc:
+                failure = exc
+                report["steps"][step] = {
+                    "seconds": round(time.monotonic() - began, 3),
+                    "result": "failed",
+                }
+                break
+            report["steps"][step] = {
+                "seconds": round(time.monotonic() - began, 3),
+                "result": "passed",
+                "counts": counts,
+            }
+        began = time.monotonic()
+        private_directory(REPORTS)
+        report["result"] = "failed" if failure else "partial" if partial else "passed"
+        report["steps"]["report"] = {"seconds": 0, "result": "passed"}
+        temporary = REPORTS / ("." + stamp + ".tmp")
+        try:
+            with open(temporary, "x", opener=lambda p, flags: os.open(p, flags, 0o600)) as handle:
+                json.dump(report, handle, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+                # Include the first durable write in the timing before finalizing it.
+                report["steps"]["report"]["seconds"] = round(time.monotonic() - began, 3)
+                report["total_seconds"] = round(time.monotonic() - start, 3)
+                handle.seek(0)
+                json.dump(report, handle, indent=2)
+                handle.write("\n")
+                handle.truncate()
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.replace(REPORTS / (stamp + ".json"))
+        finally:
+            temporary.unlink(missing_ok=True)
+        print(json.dumps(report), flush=True)
+        return 1 if failure else 0
+    finally:
+        for sig in previous:
+            signal.signal(sig, signal.SIG_IGN)
+        try:
+            if not keep:
+                rehearsal.cleanup()
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("fetch").add_argument("object", nargs="?")
+    restoring = commands.add_parser("restore")
+    restoring.add_argument("--keep", action="store_true")
+    restoring.add_argument("--object")
+    commands.add_parser("cleanup").add_argument("stamp", nargs="?")
+    args = parser.parse_args()
+    try:
+        if os.geteuid() != 0:
+            raise ValueError()
+        if args.command == "fetch":
+            fetch(args.object)
+        elif args.command == "cleanup":
+            cleanup(args.stamp)
+        else:
+            return restore(sys.stdin.buffer, keep=args.keep, object_name=args.object)
+    except (Exception, KeyboardInterrupt):
+        print("homelab-restore-rehearsal: failed; cleanup may be retried", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
