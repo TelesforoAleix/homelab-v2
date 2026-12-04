@@ -881,7 +881,8 @@ the commands, diffs, probes and rollback.
    [Key file and repository policy](run-api.md#key-file-and-repository-policy). Preserve
    Factory's existing bearer key; the API alone receives the read-only key-file mount.
 4. Install the application deployer and its manifests using
-   [deployer.md](deployer.md#install-host-files). If an application install reports a
+   [deployer.md](deployer.md#install-host-files). Services are recreated on every switch.
+   If an application install reports a
    differing host copy, copy the reviewed file to the reported host path using that
    application’s host installation procedure, then retry the install.
 

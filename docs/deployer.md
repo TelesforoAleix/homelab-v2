@@ -28,7 +28,8 @@ cluster, including `homelab` and `factory`; any dump failure stops the install b
 Migrations must only expand schemas, so old code remains compatible. The helper never reverses a migration.
 A failed or interrupted migration's fixed-name transient container is removed before
 rollback, so killing the Compose client does not leave a migration running in the background.
-Build and migration failures leave the old services running. A switch or health failure
+Build and migration failures leave the old services running. Every switch recreates services, so
+reinstalling the running commit runs its rebuilt image. A switch or health failure
 starts the previous tag and checks it again. If no previous release exists, it stops the
 application's new services and records `<reason>; no previous version` (for example,
 `health failed; no previous version`). A successful stop clears the intent so the next

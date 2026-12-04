@@ -98,6 +98,8 @@ class Docker:
         self.calls = []
         self.images = {}
         self.current = None
+        self.current_image = None
+        self.build_count = 0
         self.fail = set()
         self.crash = None
         self.contexts = []
@@ -119,7 +121,11 @@ class Docker:
             tag = args[args.index("--tag") + 1].split(":")[1]
             self.contexts.append((Path(args[-1]) / SOURCE_HEALTH).read_bytes())
             if (operation, tag) not in self.fail:
-                self.images[tag] = self.contexts[-1].strip() == b"healthy"
+                self.build_count += 1
+                self.images[tag] = (
+                    self.contexts[-1].strip() == b"healthy",
+                    "sha256:" + hashlib.sha256(f"{tag}-{self.build_count}".encode()).hexdigest(),
+                )
         elif args[1] == "rm":
             operation = "remove migration"
             assert args == ["/usr/bin/docker", "rm", "-f", "deployer-test-app-migration"]
@@ -140,30 +146,31 @@ class Docker:
             operation = "inspect"
             success = self.current is not None
             if success:
-                output = (self.image_id(self.current) + " true\n").encode()
+                output = (self.current_image + " true\n").encode()
         else:
             assert args[1] == "compose"
             operation = args[args.index("-f") + 2]
             if operation == "up" and (operation, tag) not in self.fail:
                 success = tag in self.images
-                if success:
+                if success and (self.current != tag or "--force-recreate" in args):
                     self.current = tag
+                    self.current_image = self.image_id(tag)
             elif operation == "stop":
                 self.current = None
+                self.current_image = None
             elif operation == "ps":
                 output = ("1" * 64 + "\n").encode() if self.current else b""
             elif operation == "exec":
                 self.health_calls += 1
-                success = bool(self.images.get(self.current))
+                success = bool(self.images.get(self.current, (False,))[0])
         if self.crash == operation:
             raise Interrupted()
         if (operation, tag) in self.fail or (operation, None) in self.fail:
             success = False
         return SimpleNamespace(returncode=0 if success else 1, stdout=output)
 
-    @staticmethod
-    def image_id(tag):
-        return "sha256:" + hashlib.sha256(tag.encode()).hexdigest()
+    def image_id(self, tag):
+        return self.images[tag][1]
 
 
 class Interrupted(BaseException):
@@ -242,6 +249,16 @@ def test_successful_steps_use_installed_files_and_variable_tag(env):
     )
     assert env.docker.current == A
     assert env.docker.contexts == [b"healthy\n"]
+
+
+def test_reinstall_running_commit_uses_rebuilt_image(env):
+    assert install(env)["result"] == "installed"
+    old_image = env.docker.current_image
+    before = len(env.docker.calls)
+    assert install(env)["result"] == "installed"
+    assert env.docker.current_image == env.docker.image_id(A)
+    assert env.docker.current_image != old_image
+    assert not any("stop" in args for args, _ in env.docker.calls[before:])
 
 
 @pytest.mark.parametrize("status,on_main", [("behind", True), ("diverged", True), ("ahead", False)])
@@ -554,7 +571,7 @@ def test_restart_of_unhealthy_new_image_rolls_back(env):
     with pytest.raises(Interrupted):
         install(env, B)
     env.docker.crash = None
-    env.docker.images[B] = False
+    env.docker.images[B] = (False, env.docker.image_id(B))
     with env.service.locked():
         env.service.recover()
     assert env.docker.current == A
@@ -1222,7 +1239,7 @@ def test_service_entrypoint_recovers_before_accepting_requests(env, monkeypatch)
     with pytest.raises(Interrupted):
         install(env, B)
     env.docker.crash = None
-    env.docker.images[B] = False
+    env.docker.images[B] = (False, env.docker.image_id(B))
     monkeypatch.setattr(d.os, "geteuid", lambda: 0)
     monkeypatch.setenv("LISTEN_PID", str(d.os.getpid()))
     monkeypatch.setenv("LISTEN_FDS", "1")

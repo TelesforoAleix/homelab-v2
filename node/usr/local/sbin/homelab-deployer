@@ -464,6 +464,7 @@ class Deployer:
             "up",
             "-d",
             "--no-build",
+            "--force-recreate",
             "--pull",
             "never",
             "--wait",
