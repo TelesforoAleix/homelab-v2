@@ -1808,3 +1808,9 @@ curl -s 127.0.0.1:8000/v1/manage/providers
 Providers list their kind, state and purposes. Local states come from `/models` checks with a
 two-second timeout and a 30-second cache; hosted states mean configured, not tested. Both
 responses include the SHA-256 version of the route table and omit addresses and keys.
+
+## Install or roll back the browser service
+
+The browser is installed with the stack using [Deploy the platform](#deploy-the-platform);
+no host file is needed. To remove it, follow [Roll back the platform](#roll-back-the-platform)
+to the preceding commit and restart the stack; Compose removes the orphaned service.
