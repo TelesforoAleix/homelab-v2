@@ -4272,8 +4272,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1657,
-    1659
+    1659,
+    1661
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4311,8 +4311,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1665,
-    1667
+    1667,
+    1669
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4336,8 +4336,8 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1669,
-    1669
+    1671,
+    1671
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
@@ -4354,8 +4354,8 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1681,
-    1681
+    1683,
+    1683
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
@@ -4372,8 +4372,8 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1682,
-    1687
+    1684,
+    1689
    ],
    "text": "A daily persistent timer alerts through the notifier when the last good copy by either path is more than two days old or missing.",
    "sources": [
@@ -4411,8 +4411,8 @@
    "id": "ops-manage-routes",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1846,
-    1846
+    1848,
+    1848
    ],
    "text": "The api serves /v1/manage/routes and /v1/manage/providers.",
    "sources": [
@@ -4436,8 +4436,8 @@
    "id": "ops-manage-providers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1857,
-    1858
+    1859,
+    1860
    ],
    "text": "Local provider checks call /models with a two-second timeout and cache the state for 30 seconds.",
    "sources": [
@@ -4461,8 +4461,8 @@
    "id": "ops-manage-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1859,
-    1859
+    1861,
+    1861
    ],
    "text": "documents() computes version as the SHA-256 digest of raw route table bytes.",
    "sources": [
@@ -4579,8 +4579,8 @@
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1253,
-    1253
+    1255,
+    1255
    ],
    "text": "The sudoers file is validated with visudo and installed with mode 0440, the file mode the installed-modes table gives for node/etc/sudoers.d.",
    "sources": [
@@ -4594,15 +4594,15 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      1203,
-      1204
+      1205,
+      1206
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      1220,
-      1220
+      1222,
+      1222
      ]
     }
    ]
@@ -4611,8 +4611,8 @@
    "id": "ops-mode-ssh",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1240,
-    1240
+    1242,
+    1242
    ],
    "text": "The SSH hardening file is installed with mode 0600.",
    "sources": [
@@ -4629,8 +4629,8 @@
    "id": "ops-mode-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1241,
-    1241
+    1243,
+    1243
    ],
    "text": "The ufw files are installed with mode 0640.",
    "sources": [
@@ -4647,8 +4647,8 @@
    "id": "ops-mode-polkit",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1254,
-    1254
+    1256,
+    1256
    ],
    "text": "rules.d is root:polkitd 0750 and the rule 0644.",
    "sources": [
@@ -4672,8 +4672,8 @@
    "id": "ops-mode-sbin",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1267,
-    1267
+    1269,
+    1269
    ],
    "text": "Scripts in /usr/local/sbin are installed 0755.",
    "sources": [
@@ -4690,8 +4690,8 @@
    "id": "ops-mode-units",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1246,
-    1246
+    1248,
+    1248
    ],
    "text": "Units are installed 0644.",
    "sources": [
@@ -4708,8 +4708,8 @@
    "id": "ops-mode-bot",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1259,
-    1259
+    1261,
+    1261
    ],
    "text": "Bot Python files are installed 0644.",
    "sources": [
@@ -5176,8 +5176,8 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1669,
-    1669
+    1671,
+    1671
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
@@ -5194,8 +5194,8 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1669,
-    1669
+    1671,
+    1671
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
@@ -5219,8 +5219,8 @@
    "id": "ops-manage-table-path",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1859,
-    1859
+    1861,
+    1861
    ],
    "text": "The route table the management documents hash is config/litellm.yaml (TABLE).",
    "sources": [
@@ -5237,8 +5237,8 @@
    "id": "ops-launcher-recover-unfinished",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1093,
-    1095
+    1095,
+    1097
    ],
    "text": "task-recover asks Docker only about launcher records whose exit code is still null, and removes no record.",
    "sources": [
@@ -5255,8 +5255,8 @@
    "id": "ops-fence-login-mode",
    "doc": "docs/operations.md",
    "doc_lines": [
-    999,
-    1003
+    1001,
+    1005
    ],
    "text": "The fence accepts a login folder only as a real directory owned by 21000:21000 with mode 0700, 0710, 0701 or 0711.",
    "sources": [
@@ -5273,8 +5273,8 @@
    "id": "offsite-schedule",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1558,
-    1559
+    1560,
+    1561
    ],
    "text": "The offsite timer runs nightly at 01:00 UTC and catches missed runs.",
    "sources": [
@@ -5291,8 +5291,8 @@
    "id": "offsite-size-confirm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1561,
-    1563
+    1563,
+    1565
    ],
    "text": "Offsite streams into rclone rcat and confirms only after the single object size equals the encrypted byte count.",
    "sources": [
@@ -5323,8 +5323,8 @@
    "id": "offsite-failure-kills",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1566,
-    1567
+    1568,
+    1569
    ],
    "text": "A failed stream kills rclone before closing its input to prevent publishing a partial object.",
    "sources": [
@@ -5341,8 +5341,8 @@
    "id": "offsite-config-private",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1578,
-    1581
+    1580,
+    1583
    ],
    "text": "Offsite configuration uses a Cloudflare S3 remote with no_check_bucket and no_head and a bucket alias, stored root-only in a 0700 directory and 0600 file.",
    "sources": [
@@ -5359,8 +5359,8 @@
    "id": "offsite-failure-alert",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1564,
-    1565
+    1566,
+    1567
    ],
    "text": "Offsite failures alert through homelab-notify@offsite.service, which maps to the offsite service journal.",
    "sources": [
@@ -5384,8 +5384,8 @@
    "id": "offsite-sandbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1585,
-    1587
+    1587,
+    1589
    ],
    "text": "The offsite service mounts credentials and data read-only, writes only its copy state, and keeps only CAP_DAC_READ_SEARCH.",
    "sources": [
@@ -5448,8 +5448,8 @@
    "id": "offsite-utc-name",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1561,
-    1563
+    1563,
+    1565
    ],
    "text": "Offsite object names use UTC to the minute and the same timestamp as the last-good record.",
    "sources": [
@@ -5480,8 +5480,8 @@
    "id": "rehearsal-fetch",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1780,
-    1781
+    1782,
+    1783
    ],
    "text": "The rehearsal fetch selects the newest matching archive name, ignores probes, reports only name and size, and streams rclone cat using the private rclone configuration.",
    "sources": [
@@ -5512,8 +5512,8 @@
    "id": "rehearsal-extract",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1789,
-    1791
+    1791,
+    1793
    ],
    "text": "Rehearsal extraction requires a mounted data volume and 10 GiB free, creates a 0700 scratch directory, and uses the tar data filter.",
    "sources": [
@@ -5530,8 +5530,8 @@
    "id": "rehearsal-compare",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1792,
-    1795
+    1794,
+    1797
    ],
    "text": "The rehearsal compares originals discovered by glob, checks SHA-256 for equal size and second-precision mtime, and counts changed, copy-only and live-only files without failing.",
    "sources": [
@@ -5562,8 +5562,8 @@
    "id": "rehearsal-dumps",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1796,
-    1798
+    1798,
+    1800
    ],
    "text": "The rehearsal discovers the restored originals/postgres folder containing both required dump series and selects the newest dump of each.",
    "sources": [
@@ -5594,8 +5594,8 @@
    "id": "rehearsal-database-check",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1799,
-    1800
+    1801,
+    1802
    ],
    "text": "Rehearsal pg_restore uses exit-on-error and no-owner; table lists must match live, and restored/live table counts are recorded without a count equality requirement.",
    "sources": [
@@ -5619,8 +5619,8 @@
    "id": "rehearsal-platform",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1801,
-    1803
+    1803,
+    1805
    ],
    "text": "The rehearsal starts the API against the restored database with its startup migrations, then requires HTTP 200 with a JSON body from an in-container GET /v1/contracts/usage within 120 seconds using runs:read.",
    "sources": [
@@ -5651,8 +5651,8 @@
    "id": "rehearsal-api-settings",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1803,
-    1806
+    1805,
+    1808
    ],
    "sources": [
     {
@@ -5683,8 +5683,8 @@
    "id": "rehearsal-pending",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1810,
-    1812
+    1812,
+    1814
    ],
    "text": "The rehearsal inspects the runner image id and runs cplane pending with a mounted passwordless restored database URL file, recording only the output line count.",
    "sources": [
@@ -5708,8 +5708,8 @@
    "id": "rehearsal-report",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1813,
-    1816
+    1815,
+    1818
    ],
    "text": "Rehearsal reports contain stamp, optional object, step seconds/results/counts and total seconds, and are saved with mode 0600 under a private report directory before printing.",
    "sources": [
@@ -5754,8 +5754,8 @@
    "id": "rehearsal-isolation",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1823,
-    1824
+    1825,
+    1826
    ],
    "text": "Rehearsal containers use only the rehearsal network, never pull images, disable container logging and publish no ports; the network is internal.",
    "sources": [
@@ -5779,8 +5779,8 @@
    "id": "rehearsal-cleanup",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1827,
-    1829
+    1829,
+    1831
    ],
    "text": "The rehearsal cleans its containers, network and scratch on exit, including failure and termination signals, unless keep is requested; removal errors fail the command.",
    "sources": [
@@ -5811,8 +5811,8 @@
    "id": "rehearsal-cleanup-scope",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1837,
-    1837
+    1839,
+    1839
    ],
    "text": "Cleanup validates stamps and selects only rehearsal-labelled Docker resources with exact rehearsal names, and scratch folders with valid rehearsal stamps.",
    "sources": [
@@ -5836,8 +5836,8 @@
    "id": "rehearsal-failure-reasons",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1816,
-    1819
+    1818,
+    1821
    ],
    "text": "A failed rehearsal step adds a fixed reason for a known cause or the exception class name; an API timeout fails the run, skips later checks and returns nonzero.",
    "sources": [
@@ -5882,8 +5882,8 @@
    "id": "rehearsal-health-gateway",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1807,
-    1808
+    1809,
+    1810
    ],
    "text": "The rehearsal uses a data read instead of /health because health requests model gateway purposes and the rehearsal network is internal.",
    "sources": [
@@ -5921,8 +5921,8 @@
    "id": "ops-browser-stack",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1863,
-    1865
+    1865,
+    1867
    ],
    "text": "The browser is installed with the stack and removed on rollback through Compose orphan removal.",
    "sources": [

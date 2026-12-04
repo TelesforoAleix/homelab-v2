@@ -972,7 +972,7 @@ def load_probe():
     return module
 
 
-def test_original_probe_pass_lines_unchanged(monkeypatch, capsys):
+def test_original_probe_pass_lines_unchanged(monkeypatch, capsys, tmp_path):
     probe = load_probe()
     results = iter(
         (
@@ -983,12 +983,18 @@ def test_original_probe_pass_lines_unchanged(monkeypatch, capsys):
         )
     )
     monkeypatch.setattr(probe, "curl", lambda *args: next(results))
+    monkeypatch.setattr(probe, "LAUNCHER_CONFIG", tmp_path)
+    (tmp_path / "images").write_text(IMAGE + "\n")
+    monkeypatch.setattr(
+        probe.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=IMAGE + "\n")
+    )
     probe.check_fence()
     assert capsys.readouterr().out.splitlines() == [
         "PASS: api.github.com:443 answers through proxy",
         "PASS: pypi.org:443 answers through proxy",
         "PASS: example.com:443 refused with 403",
         "PASS: direct HTTPS without proxy fails",
+        "PASS: launcher approves homelab-fence:1",
     ]
 
 

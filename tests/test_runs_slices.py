@@ -737,3 +737,52 @@ def test_run_api_documents_whole_slice_no_commit_result():
         "For whole-slice write runs, `commits` is empty when the executor made no commit "
         "(the checked bundle tip equals `base_commit`); otherwise it contains only the pushed tip."
     ) in text
+
+
+@pytest.mark.parametrize("after_turn", [False, True])
+def test_usage_probe_refusal_fails_whole_run(tmp_path, monkeypatch, caplog, after_turn):
+    from contextlib import nullcontext
+
+    from homelab.runs import slice_loop
+
+    service = slice_loop.Service(lambda: nullcontext(None), tmp_path)
+    selected = executor()
+    service.table = {"slice": {"light": [selected]}}
+    saved = {
+        "id": "fixture",
+        "session_id": "existing-session",
+        "harness_started": False,
+        "request": {"role": "slice", "level": "light"},
+        "executor": selected.selection(),
+        "copy_ready": True,
+        "turn_id": "turn",
+    }
+    calls = []
+
+    def probe(*args, **kwargs):
+        calls.append(1)
+        if not after_turn or len(calls) > 1:
+            raise slices.launcher.Refused("launcher_refused")
+        return usage.Reading(0, 20000, 10000)
+
+    monkeypatch.setattr(slices, "codex_usage", probe)
+    monkeypatch.setattr(slice_loop.store, "begin", lambda *a: None)
+    monkeypatch.setattr(slice_loop.store, "prompt", lambda *a: "goal")
+    monkeypatch.setattr(slice_loop.store, "defer_usage", lambda *a: pytest.fail("deferred"))
+    completed = []
+    monkeypatch.setattr(slice_loop.store, "complete", lambda *a: completed.append(a))
+    monkeypatch.setattr(slice_loop.store, "sweep", lambda *a, **k: None)
+    monkeypatch.setattr(
+        slices, "execute_turn", lambda *a, **k: (slices.waiting_state(20000), "session", [], {})
+    )
+    try:
+        service.run(saved)
+    finally:
+        service.close()
+    result = completed[0][2]
+    assert (result["status"], result["status_reason"], result["resumable"]) == (
+        "failed",
+        "sandbox_error",
+        False,
+    )
+    assert "usage probe refused reason=launcher_refused" in caplog.text
