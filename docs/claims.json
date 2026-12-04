@@ -317,8 +317,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      926,
-      926
+      927,
+      927
      ]
     },
     {
@@ -342,8 +342,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      925,
-      925
+      926,
+      926
      ]
     },
     {
@@ -367,8 +367,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      927,
-      927
+      928,
+      928
      ]
     },
     {
@@ -392,8 +392,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      928,
-      928
+      929,
+      929
      ]
     },
     {
@@ -3983,8 +3983,8 @@
    "id": "ops-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    537,
-    538
+    538,
+    539
    ],
    "text": "ufw allows tailscale0 and 41641/udp on Wi-Fi, and DOCKER-USER drops inbound traffic from wlp1s0 and eno1.",
    "sources": [
@@ -4015,8 +4015,8 @@
    "id": "ops-console-timeout",
    "doc": "docs/operations.md",
    "doc_lines": [
-    567,
-    567
+    568,
+    568
    ],
    "text": "Console shells set a read-only TMOUT of 900 seconds.",
    "sources": [
@@ -4033,8 +4033,8 @@
    "id": "ops-bot-token-tpm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    668,
-    668
+    669,
+    669
    ],
    "text": "The bot, notifier and watchdog load token.cred as the bot-token credential, which is sealed to the TPM2 without PCR binding.",
    "sources": [
@@ -4065,8 +4065,8 @@
    "id": "ops-secrets-litellm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    635,
-    636
+    636,
+    637
    ],
    "text": "Both gateway key files are Compose secrets listed only on the LiteLLM service, whose entrypoint reads them at startup.",
    "sources": [
@@ -4111,8 +4111,8 @@
    "id": "ops-mac-urls",
    "doc": "docs/operations.md",
    "doc_lines": [
-    630,
-    632
+    631,
+    633
    ],
    "text": "Unset Mac URLs default to a closed loopback endpoint.",
    "sources": [
@@ -4136,8 +4136,8 @@
    "id": "ops-env-paths",
    "doc": "docs/operations.md",
    "doc_lines": [
-    629,
-    629
+    630,
+    630
    ],
    "text": "Compose substitutes HOMELAB_DB_PASSWORD and the brain, corpus, Postgres and models paths, which .env.example lists for the .env file Compose reads.",
    "sources": [
@@ -4182,8 +4182,8 @@
    "id": "ops-embed-large-uid",
    "doc": "docs/operations.md",
    "doc_lines": [
-    797,
-    797
+    798,
+    798
    ],
    "text": "llama-embed-large runs as 10001:10001 and downloads Qwen3-Embedding-4B Q8_0 into the models/embed-large directory.",
    "sources": [
@@ -4207,8 +4207,8 @@
    "id": "ops-ingest-collection",
    "doc": "docs/operations.md",
    "doc_lines": [
-    817,
-    817
+    818,
+    818
    ],
    "text": "The active collection defaults to about_aleix and can be brain.",
    "sources": [
@@ -4225,8 +4225,8 @@
    "id": "ops-watchdog",
    "doc": "docs/operations.md",
    "doc_lines": [
-    842,
-    842
+    843,
+    843
    ],
    "text": "The watchdog timer runs 90 seconds after boot.",
    "sources": [
@@ -4243,8 +4243,8 @@
    "id": "ops-runs-roles",
    "doc": "docs/operations.md",
    "doc_lines": [
-    878,
-    878
+    879,
+    879
    ],
    "text": "The api service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -4268,8 +4268,8 @@
    "id": "ops-runkeys-mount",
    "doc": "docs/operations.md",
    "doc_lines": [
-    881,
-    881
+    882,
+    882
    ],
    "text": "Only the api mounts /etc/homelab/run-keys.json read-only.",
    "sources": [
@@ -4286,8 +4286,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1608,
-    1610
+    1609,
+    1611
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4325,8 +4325,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1616,
-    1618
+    1617,
+    1619
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4350,8 +4350,8 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1620,
-    1620
+    1621,
+    1621
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
@@ -4368,8 +4368,8 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1632,
-    1632
+    1633,
+    1633
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
@@ -4386,8 +4386,8 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1633,
-    1638
+    1634,
+    1639
    ],
    "text": "A daily persistent timer alerts through the notifier when the last good copy by either path is more than two days old or missing.",
    "sources": [
@@ -4593,8 +4593,8 @@
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1204,
-    1204
+    1205,
+    1205
    ],
    "text": "The sudoers file is validated with visudo and installed with mode 0440, the file mode the installed-modes table gives for node/etc/sudoers.d.",
    "sources": [
@@ -4608,15 +4608,15 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      1187,
-      1188
+      1188,
+      1189
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      1204,
-      1204
+      1205,
+      1205
      ]
     }
    ]
@@ -4625,8 +4625,8 @@
    "id": "ops-mode-ssh",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1191,
-    1191
+    1192,
+    1192
    ],
    "text": "The SSH hardening file is installed with mode 0600.",
    "sources": [
@@ -4643,8 +4643,8 @@
    "id": "ops-mode-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1192,
-    1192
+    1193,
+    1193
    ],
    "text": "The ufw files are installed with mode 0640.",
    "sources": [
@@ -4661,8 +4661,8 @@
    "id": "ops-mode-polkit",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1205,
-    1205
+    1206,
+    1206
    ],
    "text": "rules.d is root:polkitd 0750 and the rule 0644.",
    "sources": [
@@ -4676,8 +4676,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      431,
-      431
+      432,
+      432
      ]
     }
    ]
@@ -4686,16 +4686,16 @@
    "id": "ops-mode-sbin",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1218,
-    1218
+    1219,
+    1219
    ],
    "text": "Scripts in /usr/local/sbin are installed 0755.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      422,
-      422
+      423,
+      423
      ]
     }
    ]
@@ -4704,16 +4704,16 @@
    "id": "ops-mode-units",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1197,
-    1197
+    1198,
+    1198
    ],
    "text": "Units are installed 0644.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      432,
-      432
+      433,
+      433
      ]
     }
    ]
@@ -4722,16 +4722,16 @@
    "id": "ops-mode-bot",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1210,
-    1210
+    1211,
+    1211
    ],
    "text": "Bot Python files are installed 0644.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      423,
-      423
+      424,
+      424
      ]
     }
    ]
@@ -5172,8 +5172,8 @@
    "id": "ops-runs-service-role-env",
    "doc": "docs/operations.md",
    "doc_lines": [
-    878,
-    878
+    879,
+    879
    ],
    "text": "The runs service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -5190,8 +5190,8 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1620,
-    1620
+    1621,
+    1621
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
@@ -5208,8 +5208,8 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1620,
-    1620
+    1621,
+    1621
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
@@ -5251,8 +5251,8 @@
    "id": "ops-launcher-recover-unfinished",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1044,
-    1046
+    1045,
+    1047
    ],
    "text": "task-recover asks Docker only about launcher records whose exit code is still null, and removes no record.",
    "sources": [
@@ -5269,8 +5269,8 @@
    "id": "ops-fence-login-mode",
    "doc": "docs/operations.md",
    "doc_lines": [
-    950,
-    954
+    951,
+    955
    ],
    "text": "The fence accepts a login folder only as a real directory owned by 21000:21000 with mode 0700, 0710, 0701 or 0711.",
    "sources": [
@@ -5287,8 +5287,8 @@
    "id": "offsite-schedule",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1509,
-    1510
+    1510,
+    1511
    ],
    "text": "The offsite timer runs nightly at 01:00 UTC and catches missed runs.",
    "sources": [
@@ -5305,8 +5305,8 @@
    "id": "offsite-size-confirm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1512,
-    1514
+    1513,
+    1515
    ],
    "text": "Offsite streams into rclone rcat and confirms only after the single object size equals the encrypted byte count.",
    "sources": [
@@ -5337,8 +5337,8 @@
    "id": "offsite-failure-kills",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1517,
-    1518
+    1518,
+    1519
    ],
    "text": "A failed stream kills rclone before closing its input to prevent publishing a partial object.",
    "sources": [
@@ -5355,8 +5355,8 @@
    "id": "offsite-config-private",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1529,
-    1532
+    1530,
+    1533
    ],
    "text": "Offsite configuration uses a Cloudflare S3 remote with no_check_bucket and no_head and a bucket alias, stored root-only in a 0700 directory and 0600 file.",
    "sources": [
@@ -5373,8 +5373,8 @@
    "id": "offsite-failure-alert",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1515,
-    1516
+    1516,
+    1517
    ],
    "text": "Offsite failures alert through homelab-notify@offsite.service, which maps to the offsite service journal.",
    "sources": [
@@ -5398,8 +5398,8 @@
    "id": "offsite-sandbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1536,
-    1538
+    1537,
+    1539
    ],
    "text": "The offsite service mounts credentials and data read-only, writes only its copy state, and keeps only CAP_DAC_READ_SEARCH.",
    "sources": [
@@ -5462,8 +5462,8 @@
    "id": "offsite-utc-name",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1512,
-    1514
+    1513,
+    1515
    ],
    "text": "Offsite object names use UTC to the minute and the same timestamp as the last-good record.",
    "sources": [
@@ -5494,30 +5494,30 @@
    "id": "rehearsal-fetch",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1728,
-    1729
+    1729,
+    1730
    ],
    "text": "The rehearsal fetch selects the newest matching archive name, ignores probes, reports only name and size, and streams rclone cat using the private rclone configuration.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      22,
-      22
+      23,
+      23
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      26,
-      26
+      27,
+      27
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      59,
-      72
+      60,
+      73
      ]
     }
    ]
@@ -5534,8 +5534,8 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      82,
-      91
+      83,
+      97
      ]
     }
    ]
@@ -5552,22 +5552,22 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      103,
-      103
+      109,
+      109
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      119,
-      123
+      125,
+      129
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      126,
-      143
+      132,
+      149
      ]
     }
    ]
@@ -5584,22 +5584,22 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      27,
-      27
+      28,
+      28
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      216,
-      222
+      222,
+      228
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      257,
-      257
+      263,
+      263
      ]
     }
    ]
@@ -5616,15 +5616,15 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      265,
-      267
+      272,
+      274
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      275,
-      290
+      284,
+      299
      ]
     }
    ]
@@ -5634,15 +5634,29 @@
    "doc": "docs/operations.md",
    "doc_lines": [
     1750,
-    1751
+    1752
    ],
-   "text": "The rehearsal starts the API against the restored database and checks for HTTP 200 on /health within 120 seconds.",
+   "text": "The rehearsal starts the API against the restored database with its startup migrations, then requires HTTP 200 with a JSON body from an in-container GET /v1/contracts/usage within 120 seconds using runs:read.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      309,
-      331
+      319,
+      354
+     ]
+    },
+    {
+     "path": "src/homelab/api/app.py",
+     "lines": [
+      132,
+      142
+     ]
+    },
+    {
+     "path": "src/homelab/api/runs.py",
+     "lines": [
+      347,
+      353
      ]
     }
    ]
@@ -5658,58 +5672,26 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      292,
-      307
+      301,
+      318
      ]
     },
-    {
-     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
-     "lines": [
-      525,
-      526
-     ]
-    }
-   ],
-   "text": "The root-only helper creates a throwaway run-key file authorizing no callers inside its scratch folder and mounts that file read-only only in the temporary API container."
-  },
-  {
-   "id": "rehearsal-api-unchecked",
-   "doc": "docs/operations.md",
-   "doc_lines": [
-    1757,
-    1758
-   ],
-   "sources": [
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
       327,
-      330
+      331
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      461,
-      467
-     ]
-    },
-    {
-     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
-     "lines": [
-      482,
-      482
-     ]
-    },
-    {
-     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
-     "lines": [
-      503,
-      503
+      545,
+      546
      ]
     }
    ],
-   "text": "An API startup timeout records not checked with a fixed reason and continues to the next step; if the other checks pass the report is partial and the command exits zero."
+   "text": "The root-only helper generates a throwaway bearer and a scratch run-key file with its SHA-256 digest, application rehearsal, runs:read scope and empty repositories, sets it to 0444, and mounts it read-only only in the temporary API container."
   },
   {
    "id": "rehearsal-pending",
@@ -5723,15 +5705,15 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      333,
-      345
+      357,
+      369
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      354,
-      363
+      378,
+      390
      ]
     }
    ]
@@ -5748,36 +5730,36 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      21,
-      21
+      22,
+      22
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      75,
-      79
+      76,
+      80
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      440,
-      446
+      467,
+      473
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      463,
-      480
+      487,
+      500
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      481,
-      502
+      501,
+      522
      ]
     }
    ]
@@ -5794,15 +5776,15 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      199,
-      213
+      205,
+      219
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      227,
-      232
+      233,
+      238
      ]
     }
    ]
@@ -5819,22 +5801,22 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      365,
-      403
+      392,
+      430
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      447,
-      447
+      474,
+      474
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      505,
-      512
+      525,
+      532
      ]
     }
    ]
@@ -5851,15 +5833,100 @@
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      377,
-      389
+      404,
+      416
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-restore-rehearsal",
      "lines": [
-      406,
-      428
+      433,
+      455
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-failure-reasons",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1765,
+    1768
+   ],
+   "text": "A failed rehearsal step adds a fixed reason for a known cause or the exception class name; an API timeout fails the run, skips later checks and returns nonzero.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      353,
+      354
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      466,
+      471
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      477,
+      495
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      502,
+      502
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      523,
+      523
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rehearsal-health-gateway",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    1756,
+    1757
+   ],
+   "text": "The rehearsal uses a data read instead of /health because health requests model gateway purposes and the rehearsal network is internal.",
+   "sources": [
+    {
+     "path": "src/homelab/api/app.py",
+     "lines": [
+      167,
+      176
+     ]
+    },
+    {
+     "path": "src/homelab/models/routes.py",
+     "lines": [
+      28,
+      35
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      233,
+      238
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-restore-rehearsal",
+     "lines": [
+      335,
+      351
      ]
     }
    ]

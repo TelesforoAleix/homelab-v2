@@ -403,6 +403,7 @@ SSH accounts work through Tailscale.
    sudo visudo -cf node/etc/sudoers.d/homelab-agent-v2
    sudo install -m 0440 -o root -g root node/etc/sudoers.d/homelab-agent-v2 /etc/sudoers.d/homelab-agent-v2
    sudo install -m 0644 -o root -g root node/etc/homelab-copy.recipient /etc/homelab-copy.recipient
+   # Rehearsal install procedure: see The restore rehearsal below.
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-dump node/usr/local/sbin/homelab-restore-check node/usr/local/sbin/homelab-restore-rehearsal /usr/local/sbin/
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-copy /usr/local/sbin/homelab-copy
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-inbox /usr/local/sbin/homelab-inbox
@@ -1703,25 +1704,25 @@ Only diff exit statuses 0 and 1 are acceptable. Then install:
 sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-restore-rehearsal /usr/local/sbin/homelab-restore-rehearsal
 ```
 
-On the owner's Mac, with `age` and SSH available, run this Bash pipeline. Enter the private
-identity from the password manager at the hidden prompt; it stays in shell memory and a
-local pipe. Keep shell tracing off. No identity reaches the node, a file, an argument or a
-log. `time` measures the entire pipeline, including download and decryption:
+On the owner's Mac, with `age` and SSH available, use zsh, the Mac's default shell.
+Paste the whole block at once; it waits at the hidden prompt for the private identity from
+the password manager. The identity stays in shell memory and a local pipe. Keep shell tracing
+off. No identity reaches the node, a file, an argument or a log. `time` measures the entire
+pipeline, including download and decryption:
 
-```bash
-bash
+```zsh
 (
-  set +x
-  set -o pipefail
-  trap 'unset REHEARSAL_IDENTITY' EXIT
-  read -r -s -p 'age private identity: ' REHEARSAL_IDENTITY; printf '\n'
-  time ssh -T homelab-agent sudo -n homelab-restore-rehearsal fetch | \
-    age --decrypt --identity <(printf '%s\n' "$REHEARSAL_IDENTITY") | \
-    ssh -T homelab-agent sudo -n homelab-restore-rehearsal restore
-  REHEARSAL_STATUS=$?
-  unset REHEARSAL_IDENTITY
-  printf 'rehearsal pipeline exit status: %s\n' "$REHEARSAL_STATUS"
-  exit "$REHEARSAL_STATUS"
+set +x
+setopt pipefail
+R='sudo -n homelab-restore-rehearsal'
+read -rs 'ID?age identity: '
+print
+time (ssh -T homelab-agent "$R fetch" |
+ age -d -i <(print -r -- "$ID") |
+ ssh -T homelab-agent "$R restore")
+S=$?
+unset ID
+print "exit status: $S"
 )
 ```
 
@@ -1732,8 +1733,7 @@ only the selected name and encrypted size. To rehearse a specific copy, supply i
 This records that name in the report; otherwise `object` is null and the fetch stderr
 identifies the copy. A nonzero pipeline status means failure even if a report was printed.
 
-The steps run in this order and stop at the first failure, except an API startup timeout
-records an unchecked platform step and continues to the application command:
+The steps run in this order and stop at the first failure:
 
 1. **extract** requires an unlocked data volume with at least 10 GiB free, then extracts the
    clear tar into a new root-only `0700` directory under `/srv/homelab/rehearsal/`. Unsafe
@@ -1747,26 +1747,26 @@ records an unchecked platform step and continues to the application command:
    `pgvector/pgvector:pg17` container. Older per-application dump folders are ignored.
    `pg_restore --exit-on-error --no-owner` must succeed and both table lists must match live.
    Each table's restored and live row counts are reported; differences do not fail.
-4. **platform** starts `homelab-api` against the restored database and checks for HTTP 200
-   from `/health` within 120 seconds. The generated setting `/etc/homelab/run-keys.json`
-   supplies the API's mandatory run-key configuration without authorizing any callers.
-   The helper creates this root-owned file inside the scratch folder and mounts it read-only
-   in the temporary API container only. It never reads or mounts live configuration under
-   `/etc/homelab`. Any further required setting must likewise use a generated, throwaway value
-   created inside the rehearsal; document its name and purpose here, never its value.
-   If the API still cannot start, the platform result is `not checked: <reason>` and the run
-   continues to the next step. Docker start failures still stop the run and trigger cleanup.
+4. **platform** starts `homelab-api` against the restored database, including its startup
+   migrations, then requires HTTP 200 with a JSON body from `GET /v1/contracts/usage` within
+   120 seconds, queried inside the container. This `runs:read` data read uses a throwaway
+   bearer whose SHA-256 digest is the sole `rehearsal` entry in a generated root-owned `0444`
+   `run-keys.json` in scratch, mounted read-only as `/etc/homelab/run-keys.json`. The bearer
+   stays in memory and the `docker exec` call; it is never printed or recorded in the report.
+   The helper never reads or mounts live configuration under `/etc/homelab`. `/health` is
+   not used because it needs the model gateway, which is absent from the isolated network.
+   An API timeout fails the step and stops the run, triggering cleanup.
 5. **factory** uses the running runner's inspected image id, mounting only a passwordless
    restored database URL file for `CPLANE_DATABASE_URL_FILE`. `cplane pending` must exit 0;
    only its output line count is reported.
 6. **report** writes and prints JSON with the stamp, optional object name, each step's seconds,
    result and counts, and total seconds. Persistent reports are root `0600` under
    `/var/lib/homelab-rehearsal/` (`0700`). They contain no file contents, database rows or
-   paths inside originals directories. `passed`, `failed`, `skipped` and
-   `not checked: <reason>` describe each step. An unchecked platform makes the overall result
-   `partial` when the remaining checks pass; this completes with exit status 0 but does not
-   establish platform recovery. Any other failure returns nonzero. A full report filesystem
-   can prevent saving a report. Record the step times and the Mac's pipeline time after the
+   paths inside originals directories. Steps are `passed`, `failed` or `skipped`; a failed
+   step adds a short fixed `reason` for a known cause, otherwise only the exception's class
+   name. Reasons contain no paths, contents, database rows, URLs or tokens. The overall result
+   is `passed` or `failed`, with any failure returning nonzero. A full report filesystem can
+   prevent saving a report. Record the step times and the Mac's pipeline time after the
    owner's run.
 
 All three containers share a new Docker `--internal` network with no published ports or

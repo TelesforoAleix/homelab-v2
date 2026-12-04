@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import stat
@@ -35,8 +36,8 @@ TABLES = (
 STEPS = ("extract", "compare", "databases", "platform", "factory", "report")
 
 
-class PlatformNotChecked(Exception):
-    """The isolated API could not start with the rehearsal's generated settings."""
+class StepFailed(ValueError):
+    """A known failure described only by a fixed, content-free phrase."""
 
 
 def run(args, *, stdout=subprocess.PIPE, check=True, timeout=None, **kwargs):
@@ -80,17 +81,22 @@ def private_directory(path):
 
 
 def extract(scratch, source):
-    if not os.path.ismount(ROOT) or shutil.disk_usage(ROOT).free < 10 * 1024**3:
-        raise ValueError()
+    if not os.path.ismount(ROOT):
+        raise StepFailed("data volume not mounted")
+    if shutil.disk_usage(ROOT).free < 10 * 1024**3:
+        raise StepFailed("less than 10 GiB free")
     private_directory(scratch.parent)
     scratch.mkdir(mode=0o700)
     # The data filter prevents traversal, external links, devices and privileged modes.
     # Ownership is deliberately root; the enclosing folder remains inaccessible to others.
-    with tarfile.open(fileobj=source, mode="r|*") as archive:
-        archive.extractall(scratch, filter="data")
+    try:
+        with tarfile.open(fileobj=source, mode="r|*") as archive:
+            archive.extractall(scratch, filter="data")
+    except tarfile.ReadError:
+        raise StepFailed("input is empty or not a tar") from None
     scratch.chmod(0o700)
     if not list(scratch.glob("*-data/originals")):
-        raise ValueError()
+        raise StepFailed("originals not found")
     return {}
 
 
@@ -137,7 +143,7 @@ def compare(scratch):
         if stat.S_IFMT(info.st_mode) != stat.S_IFMT(twin_info.st_mode) or digest(
             path, info
         ) != digest(twin, twin_info):
-            raise ValueError()
+            raise StepFailed("file hashes differ")
         counts["equal"] += 1
     counts["only_live"] = len(live.keys() - restored.keys())
     return counts
@@ -220,7 +226,7 @@ class Rehearsal:
             p for p in folders if all(list(p.glob(db + "-????-??-??.dump")) for db in DATABASES)
         ]
         if len(folders) != 1:
-            raise ValueError()
+            raise StepFailed("database dumps not found")
         run(
             [
                 "docker",
@@ -255,27 +261,30 @@ class Rehearsal:
             if database != "homelab":
                 run(["docker", "exec", self.postgres, "createdb", "-U", "homelab", database])
             path = max(folders[0].glob(database + "-????-??-??.dump"))
-            with path.open("rb") as dump:
-                run(
-                    [
-                        "docker",
-                        "exec",
-                        "-i",
-                        self.postgres,
-                        "pg_restore",
-                        "--exit-on-error",
-                        "--no-owner",
-                        "-U",
-                        "homelab",
-                        "-d",
-                        database,
-                    ],
-                    stdin=dump,
-                )
+            try:
+                with path.open("rb") as dump:
+                    run(
+                        [
+                            "docker",
+                            "exec",
+                            "-i",
+                            self.postgres,
+                            "pg_restore",
+                            "--exit-on-error",
+                            "--no-owner",
+                            "-U",
+                            "homelab",
+                            "-d",
+                            database,
+                        ],
+                        stdin=dump,
+                    )
+            except subprocess.CalledProcessError:
+                raise StepFailed("restore failed") from None
             restored = json.loads(query(self.postgres, database, TABLES))
             live = json.loads(query(LIVE, database, TABLES))
             if restored != live:
-                raise ValueError()
+                raise StepFailed("table lists differ")
             counts[database] = []
             for schema, table in live:
                 sql = "SELECT count(*) FROM " + identifier(schema) + "." + identifier(table)
@@ -291,9 +300,21 @@ class Rehearsal:
 
     def platform(self):
         # Created by this root-only helper, never copied from the host configuration.
+        bearer = secrets.token_urlsafe(32)
         keys = self.scratch / "run-keys.json"
         with keys.open("x") as handle:
-            handle.write("[]\n")
+            json.dump(
+                [
+                    {
+                        "application": "rehearsal",
+                        "sha256": hashlib.sha256(bearer.encode()).hexdigest(),
+                        "scopes": ["runs:read"],
+                        "repositories": {},
+                    }
+                ],
+                handle,
+            )
+            handle.write("\n")
         keys.chmod(0o444)
         run(
             self.container(
@@ -318,16 +339,19 @@ class Rehearsal:
                     self.api,
                     "python",
                     "-c",
-                    "import urllib.request; "
-                    "r = urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3); "
+                    "import json, sys, urllib.request; "
+                    "request = urllib.request.Request("
+                    "'http://127.0.0.1:8000/v1/contracts/usage', "
+                    "headers={'Authorization': 'Bearer ' + sys.argv[1]}); "
+                    "r = urllib.request.urlopen(request, timeout=3); "
+                    "json.load(r); "
                     "raise SystemExit(0 if r.status == 200 else 1)",
+                    bearer,
                 ],
                 120,
             )
         except TimeoutError:
-            raise PlatformNotChecked(
-                "API did not return HTTP 200 within 120 seconds using generated settings"
-            ) from None
+            raise StepFailed("API did not answer 200 within 120 seconds") from None
         return {"http_status": 200}
 
     def pending(self):
@@ -343,23 +367,26 @@ class Rehearsal:
         # needs to read this single mounted file without access to the restored tree.
         url.write_text(f"postgresql://homelab@{self.postgres}/factory\n")
         url.chmod(0o444)
-        output = run(
-            self.container(
-                self.factory,
-                "--cap-drop",
-                "ALL",
-                "--security-opt",
-                "no-new-privileges",
-                "--mount",
-                f"type=bind,src={url},dst=/run/rehearsal-database-url,readonly",
-                "-e",
-                "CPLANE_DATABASE_URL_FILE=/run/rehearsal-database-url",
-                "--entrypoint",
-                "cplane",
-                image,
-                "pending",
-            )
-        ).stdout
+        try:
+            output = run(
+                self.container(
+                    self.factory,
+                    "--cap-drop",
+                    "ALL",
+                    "--security-opt",
+                    "no-new-privileges",
+                    "--mount",
+                    f"type=bind,src={url},dst=/run/rehearsal-database-url,readonly",
+                    "-e",
+                    "CPLANE_DATABASE_URL_FILE=/run/rehearsal-database-url",
+                    "--entrypoint",
+                    "cplane",
+                    image,
+                    "pending",
+                )
+            ).stdout
+        except subprocess.CalledProcessError:
+            raise StepFailed("cplane pending failed") from None
         return {"lines": len(output.splitlines())}
 
     def cleanup(self):
@@ -446,7 +473,6 @@ def restore(source, *, keep=False, object_name=None):
     start = time.monotonic()
     previous = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGTERM, signal.SIGHUP)}
     failure = None
-    partial = False
     try:
         for step, action in (
             ("extract", lambda: extract(rehearsal.scratch, source)),
@@ -458,18 +484,12 @@ def restore(source, *, keep=False, object_name=None):
             began = time.monotonic()
             try:
                 counts = action()
-            except PlatformNotChecked as exc:
-                partial = True
-                report["steps"][step] = {
-                    "seconds": round(time.monotonic() - began, 3),
-                    "result": "not checked: " + str(exc),
-                }
-                continue
             except (Exception, KeyboardInterrupt) as exc:
                 failure = exc
                 report["steps"][step] = {
                     "seconds": round(time.monotonic() - began, 3),
                     "result": "failed",
+                    "reason": str(exc) if isinstance(exc, StepFailed) else type(exc).__name__,
                 }
                 break
             report["steps"][step] = {
@@ -479,7 +499,7 @@ def restore(source, *, keep=False, object_name=None):
             }
         began = time.monotonic()
         private_directory(REPORTS)
-        report["result"] = "failed" if failure else "partial" if partial else "passed"
+        report["result"] = "failed" if failure else "passed"
         report["steps"]["report"] = {"seconds": 0, "result": "passed"}
         temporary = REPORTS / ("." + stamp + ".tmp")
         try:
