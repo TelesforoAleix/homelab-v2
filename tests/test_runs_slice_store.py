@@ -632,3 +632,16 @@ def test_push_refused_completes_failed_run_with_contract_reason(enabled):
     assert enabled.execute("SELECT status FROM procrastinate_jobs").fetchone()[0] == "failed"
     submitted(enabled, request_id="next", branch="slice/next")
     assert slices.claim(enabled)["request_id"] == "next"
+
+
+@pytest.mark.parametrize("opened", [None, [], ["guide"]])
+def test_attempt_skills_opened_stored_and_returned(enabled, opened):
+    run_id = submitted(enabled)
+    claimed = slices.claim(enabled)
+    slices.begin(enabled, claimed, claimed["executor"])
+    slices.complete(enabled, claimed, {"status": "failed", "skills_opened": opened}, None, [], {})
+    assert (
+        enabled.execute("SELECT skills_opened FROM homelab_task_attempts").fetchone()[0] == opened
+    )
+    response = CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS)
+    assert response.json()["attempts"][0]["skills_opened"] == opened

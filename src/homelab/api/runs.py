@@ -160,7 +160,7 @@ def attempts(connection, task_id: int) -> tuple[list[dict], dict]:
                   a.configuration_hash, a.run_id, a.check_exit_code,
                   sum(t.steps), sum(t.fresh_tokens), sum(t.cached_tokens), sum(t.output_tokens),
                   CASE WHEN count(t.cost_usd) = count(t.id) THEN sum(t.cost_usd) END,
-                  sum(t.seconds)
+                  sum(t.seconds), a.skills_opened
            FROM homelab_task_attempts a LEFT JOIN homelab_task_traces t
              ON t.task_id = a.task_id AND t.attempt = a.number
            WHERE a.task_id = %s GROUP BY a.task_id, a.number ORDER BY a.number""",
@@ -177,6 +177,7 @@ def attempts(connection, task_id: int) -> tuple[list[dict], dict]:
                 "ended_at": row[4],
                 "configuration_hash": row[5],
                 "check_exit_code": row[7],
+                "skills_opened": row[14],
                 "metrics": {
                     "requests": row[8],
                     "tokens": {"fresh": row[9], "cached": row[10], "output": row[11]},

@@ -50,7 +50,10 @@ unknown; a retry with or without it compares equal. Every answer still carries `
 
 `GET /v1/runs/{run_id}` requires `runs:read`. It returns application identity, attribution,
 executor selection and its configuration hash, attempts, times and usage. Goals and asset
-content are omitted from observations. Unknown ids and another application's ids both return
+content are omitted from observations. An attempt’s optional `skills_opened` contains sorted
+delivered skill names observed opened, an empty list when none were observed, or null when no
+skills were delivered or the attempt predates recording. It is a lower bound; see
+[Runs service](runs.md#runs-service). Unknown ids and another application's ids both return
 `404 run_not_found`. Applications with multiple keys share their runs.
 
 `GET /v1/runs?request_id=example-ticket-1` returns the application's matching run in `runs`.
