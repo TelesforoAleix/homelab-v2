@@ -332,7 +332,7 @@ def test_drift_units():
     assert service.get("Unit", "OnFailure") == "homelab-notify@drift.service"
     assert service.get("Service", "ExecStart") == "/usr/local/sbin/homelab-drift"
     assert service.get("Service", "StateDirectory") == "homelab-drift"
-    assert service.get("Service", "CapabilityBoundingSet") == ""
+    assert service.get("Service", "CapabilityBoundingSet") == "CAP_DAC_READ_SEARCH"
     assert service.get("Service", "RestrictAddressFamilies") == "AF_INET AF_INET6"
     timer = ConfigParser(interpolation=None)
     timer.read(UNITS / "homelab-drift.timer")
