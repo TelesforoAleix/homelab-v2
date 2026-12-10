@@ -88,6 +88,22 @@ def check_fence():
     direct = curl("--noproxy", "*", "https://1.1.1.1")
     assert direct.returncode != 0, "direct HTTPS unexpectedly succeeded"
     print("PASS: direct HTTPS without proxy fails")
+    try:
+        image = subprocess.run(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", "homelab-fence:1"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        approved = (LAUNCHER_CONFIG / "images").read_text().splitlines()
+    except (OSError, subprocess.SubprocessError):
+        image, approved = "", []
+    if not image or image not in approved:
+        raise SystemExit(
+            "FAIL: launcher does not approve homelab-fence:1; "
+            "add its id to /etc/homelab-launcher/images"
+        )
+    print("PASS: launcher approves homelab-fence:1")
 
 
 # This client has only the launcher socket. No Docker socket, work tree or login mount.

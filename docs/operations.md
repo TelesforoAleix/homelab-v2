@@ -901,7 +901,7 @@ With the stack running, restore the execution path in this order. Each part's do
 the commands, diffs, probes and rollback.
 
 1. Install the CLI fence and the fixed launcher with its `task` profile, following
-   [Install the CLI fence](#install-the-cli-fence), including its current image, and the sections after it. Task and CLI create/remove operations require root-owned
+   [Install the CLI fence](#install-the-cli-fence), including approval of its current image, and the sections after it. Task and CLI create/remove operations require root-owned
    work/run roots: group or other write is accepted only with the sticky bit (including
    Factory's existing 1733 roots); other writable or non-root-owned roots are refused. Run `sudo python3 tests/launcher_task_probe.py` (14 checks),
    and add `--private` with the private-repository credentials for the fifteenth check.
@@ -944,6 +944,8 @@ sudo install -m 0644 -o root -g root node/opt/homelab-fence/proxy/* /opt/homelab
 sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-fence node/usr/local/sbin/homelab-check-fence /usr/local/sbin/
 sudo docker compose -f /opt/homelab-fence/compose.yaml config --quiet
 sudo docker build -t homelab-fence:1 /opt/homelab-fence/cli
+sudo install -d -m 0755 -o root -g root /etc/homelab-launcher
+sudo sh -ec 'touch /etc/homelab-launcher/images; chown root:root /etc/homelab-launcher/images; chmod 0600 /etc/homelab-launcher/images; id=$(docker image inspect --format "{{.Id}}" homelab-fence:1); grep -Fxq "$id" /etc/homelab-launcher/images || { [ -z "$(tail -c 1 /etc/homelab-launcher/images)" ] || printf "\n" >> /etc/homelab-launcher/images; printf "%s\n" "$id" >> /etc/homelab-launcher/images; }'
 ```
 
 Run the next block only when the diff showed a change under `/opt/homelab-fence/proxy/` or in
@@ -959,7 +961,7 @@ sudo docker compose -f /opt/homelab-fence/compose.yaml up -d cli-proxy
 sudo homelab-check-fence
 ```
 
-Require all four PASS lines. For rollback, restore the previous fence files from their commit
+Require all five PASS lines. For rollback, restore the previous fence files from their commit
 and use the still-installed `factory-cli`; leave the existing roots and logins alone.
 
 ### Install the fixed fence launcher
