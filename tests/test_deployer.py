@@ -206,7 +206,7 @@ def env(tmp_path, monkeypatch):
     github, docker = GitHub(), Docker()
     monkeypatch.setattr(d.subprocess, "run", docker)
     service = d.Deployer(github)
-    return SimpleNamespace(service=service, github=github, docker=docker)
+    return SimpleNamespace(service=service, github=github, docker=docker, metadata=original)
 
 
 def install(env, sha=A, terminal=True, uid=0):
@@ -406,6 +406,180 @@ def test_rollback_ignores_different_root_host_files(env):
     assert rollback(env)["result"] == "rolled back"
     assert env.docker.current == A
     assert not any(args[1] == "build" or "run" in args for args, _ in env.docker.calls[start:])
+
+
+@pytest.fixture
+def host_files(env, tmp_path, monkeypatch):
+    entries = {
+        "node/bin/app-cli": "/usr/local/bin/app-cli",
+        "node/bin/app-admin": "/usr/local/sbin/app-admin",
+    }
+    installed = {}
+    files = {SOURCE_HEALTH: b"healthy\n"}
+    for name, host in entries.items():
+        path = tmp_path / Path(host).name
+        files[name] = (name + "\n").encode()
+        path.write_bytes(files[name])
+        path.chmod(0o755)
+        installed[Path(host)] = path
+    original = d.protected_read
+
+    def read(path, *args, **kwargs):
+        return original(installed.get(path, path), *args, **kwargs)
+
+    monkeypatch.setattr(d, "protected_read", read)
+    update_manifest(host_files=entries)
+    for commit in (A, B):
+        env.github.sources[commit] = archive(files)
+    return SimpleNamespace(entries=entries, installed=installed, files=files)
+
+
+def test_install_with_matching_host_files(env, host_files):
+    assert install(env)["result"] == "installed"
+    for name, host in host_files.entries.items():
+        path = host_files.installed[Path(host)]
+        assert path.read_bytes() == host_files.files[name]
+        assert stat.S_IMODE(path.stat().st_mode) == 0o755
+
+
+@pytest.mark.parametrize("name", ["node/bin/app-cli", "node/bin/app-admin"])
+@pytest.mark.parametrize(
+    "fault", ["different", "missing", "uid", "gid", "mode", "symlink", "directory", "fifo"]
+)
+def test_install_refuses_unsafe_host_file_before_build(env, host_files, monkeypatch, name, fault):
+    assert install(env)["ok"]
+    host = host_files.entries[name]
+    path = host_files.installed[Path(host)]
+    if fault == "different":
+        path.write_bytes(b"old command\n")
+    elif fault == "mode":
+        path.chmod(0o644)
+    elif fault in ("uid", "gid"):
+        inode = path.stat().st_ino
+        original = d.metadata
+
+        def metadata(info, mode):
+            if info.st_ino == inode:
+                env.metadata(
+                    SimpleNamespace(
+                        st_uid=1 if fault == "uid" else 0,
+                        st_gid=1 if fault == "gid" else 0,
+                        st_mode=info.st_mode,
+                    ),
+                    mode,
+                )
+            original(info, mode)
+
+        monkeypatch.setattr(d, "metadata", metadata)
+    else:
+        path.unlink()
+        if fault == "symlink":
+            target = path.with_suffix(".target")
+            target.write_bytes(host_files.files[name])
+            target.chmod(0o755)
+            path.symlink_to(target)
+        elif fault == "directory":
+            path.mkdir(mode=0o755)
+        elif fault == "fifo":
+            d.os.mkfifo(path, 0o755)
+    before = len(env.docker.calls)
+    reason = f"host copy differs: {name}; copy the reviewed file to {host}"
+    assert install(env, B)["result"] == reason
+    assert record(env)["result"] == reason
+    assert record(env)["current"] == A
+    assert env.docker.current == A
+    assert not (d.STATE / "test-app.intent").exists()
+    assert not any(args[1] == "build" or "up" in args for args, _ in env.docker.calls[before:])
+
+
+def test_install_refuses_host_file_missing_in_source(env, host_files):
+    name = next(iter(host_files.entries))
+    del host_files.files[name]
+    env.github.sources[A] = archive(host_files.files)
+    reason = f"host file missing in the source: {name}"
+    assert install(env)["result"] == reason
+    assert record(env)["result"] == reason
+    assert not any(args[1] == "build" for args, _ in env.docker.calls)
+    assert not (d.STATE / "test-app.intent").exists()
+
+
+def test_install_without_host_files_key(env):
+    assert "host_files" not in d.manifest(APPLICATION)
+    assert install(env)["result"] == "installed"
+
+
+def test_install_with_empty_host_files(env):
+    update_manifest(host_files={})
+    assert install(env)["result"] == "installed"
+
+
+def test_rollback_ignores_host_files(env, host_files):
+    assert install(env)["ok"]
+    assert install(env, B)["ok"]
+    for path in host_files.installed.values():
+        path.write_bytes(b"different\n")
+        path.chmod(0o644)
+    env.github.sources[A] = archive({SOURCE_HEALTH: b"healthy\n"})
+    before = len(env.docker.calls)
+    assert rollback(env)["result"] == "rolled back"
+    assert env.docker.current == A
+    assert not any(args[1] == "build" or "run" in args for args, _ in env.docker.calls[before:])
+
+
+@pytest.mark.parametrize(
+    "host_files",
+    [
+        None,
+        True,
+        [],
+        "node/bin/app-cli",
+        {f"node/bin/command-{index}": f"/usr/local/bin/command-{index}" for index in range(33)},
+        {"": "/usr/local/bin/app-cli"},
+        {"../app-cli": "/usr/local/bin/app-cli"},
+        {"/node/app-cli": "/usr/local/bin/app-cli"},
+        {"-option": "/usr/local/bin/app-cli"},
+        {"node//app-cli": "/usr/local/bin/app-cli"},
+        {"node/./app-cli": "/usr/local/bin/app-cli"},
+        {"node/app@cli": "/usr/local/bin/app-cli"},
+        {"a" * 513: "/usr/local/bin/app-cli"},
+        *(
+            {"node/bin/app-cli": path}
+            for path in [
+                None,
+                1,
+                True,
+                [],
+                "",
+                "usr/local/bin/app-cli",
+                "/usr/local/bin/../sbin/app-cli",
+                "/usr/local/bin//app-cli",
+                "//usr/local/bin/app-cli",
+                "/usr/local/bin/app-cli/",
+                "/usr/bin/app-cli",
+                "/usr/local/bin-other/app-cli",
+                "/usr/local/bin",
+                "/usr/local/sbin",
+                "/usr/local/bin/app\x00cli",
+            ]
+        ),
+        {"node/a": "/usr/local/bin/app-cli", "node/b": "/usr/local/bin/app-cli"},
+        {"node/a": "/usr/local/bin/app-cli", "node/b": "/usr/local/bin/./app-cli"},
+    ],
+)
+def test_invalid_host_files_are_refused_before_github(env, host_files):
+    update_manifest(host_files=host_files)
+    with pytest.raises(d.Refused, match="^invalid host files$"):
+        install(env)
+    assert not env.github.calls
+    assert not env.docker.calls
+
+
+def test_host_files_accepts_32_entries(env):
+    entries = {
+        f"node/bin/command-{index}": f"/usr/local/bin/command-{index}" for index in range(32)
+    }
+    update_manifest(host_files=entries)
+    assert d.manifest(APPLICATION)["host_files"] == entries
 
 
 def test_build_failure_does_not_write_intent_or_switch(env):
@@ -1151,6 +1325,10 @@ def test_shipped_files_load_with_deployer_validation(monkeypatch):
     assert manifest["repository"] == "TelesforoAleix/factory"
     assert manifest["services"] == ["ui", "ui-readonly", "intake", "sessions", "runner"]
     assert manifest["migration"] == ["cplane", "migrate"]
+    assert manifest["host_files"] == {
+        "node/bin/factory-cli": "/usr/local/bin/factory-cli",
+        "node/bin/factory-cplane": "/usr/local/bin/factory-cplane",
+    }
     assert manifest["health"] == [
         "python",
         "-c",

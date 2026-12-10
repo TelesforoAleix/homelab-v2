@@ -5,5 +5,9 @@
   "migration": ["cplane", "migrate"],
   "guards": [".github", "node", "compose.yaml", "Dockerfile", ".dockerignore", "cplane/install_host.py", "cplane/installation.py"],
   "compose": "factory/compose.yaml",
-  "dockerfile": "factory/Dockerfile"
+  "dockerfile": "factory/Dockerfile",
+  "host_files": {
+    "node/bin/factory-cli": "/usr/local/bin/factory-cli",
+    "node/bin/factory-cplane": "/usr/local/bin/factory-cplane"
+  }
 }

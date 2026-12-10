@@ -177,9 +177,10 @@ def command(value, empty=False):
 
 def manifest(application):
     value = decode(protected_read(CONFIG / (identifier(application) + ".json")))
-    fields(
-        value, ("repository", "services", "health", "migration", "guards", "compose", "dockerfile")
-    )
+    names = ("repository", "services", "health", "migration", "guards", "compose", "dockerfile")
+    if type(value) is dict and "host_files" in value:
+        names += ("host_files",)
+    fields(value, names)
     if type(value["repository"]) is not str or not REPOSITORY.fullmatch(value["repository"]):
         raise Refused("invalid repository")
     services = value["services"]
@@ -198,6 +199,28 @@ def manifest(application):
         relative(path)
     if len(set(guards)) != len(guards):
         raise Refused("invalid guards")
+    host_files = value.get("host_files", {})
+    if type(host_files) is not dict or len(host_files) > 32:
+        raise Refused("invalid host files")
+    installed = set()
+    for source, host in host_files.items():
+        try:
+            relative(source)
+        except Refused:
+            raise Refused("invalid host files") from None
+        if (
+            type(host) is not str
+            or not host.startswith("/")
+            or "\x00" in host
+            or any(part in ("", "..") for part in host.split("/")[1:])
+            or not any(
+                Path(host) != base and Path(host).is_relative_to(base)
+                for base in (Path("/usr/local/bin"), Path("/usr/local/sbin"))
+            )
+            or Path(host) in installed
+        ):
+            raise Refused("invalid host files")
+        installed.add(Path(host))
     for key, basename in (("compose", "compose.yaml"), ("dockerfile", "Dockerfile")):
         path = ROOT / relative(value[key])
         if path.name != basename:
@@ -755,12 +778,34 @@ class Deployer:
                             application, old, target, "owner review required", changed
                         )
                 if operation == "install":
-                    for key, name in (("dockerfile", "Dockerfile"), ("compose", "compose.yaml")):
-                        host = ROOT / config[key]
-                        if name in inventory and (
-                            hashlib.sha256(protected_read(host)).hexdigest()
-                            != inventory[name]["sha"]
-                        ):
+                    copies = [
+                        ("Dockerfile", ROOT / config["dockerfile"], 0o644, False),
+                        ("compose.yaml", ROOT / config["compose"], 0o644, False),
+                        *(
+                            (name, Path(host), 0o755, True)
+                            for name, host in config.get("host_files", {}).items()
+                        ),
+                    ]
+                    for name, host, mode, required in copies:
+                        if name not in inventory:
+                            if required:
+                                return self.refused(
+                                    application,
+                                    old,
+                                    target,
+                                    f"host file missing in the source: {name}",
+                                )
+                            continue
+                        try:
+                            matches = (
+                                hashlib.sha256(protected_read(host, mode)).hexdigest()
+                                == inventory[name]["sha"]
+                            )
+                        except (OSError, Refused):
+                            if not required:
+                                raise
+                            matches = False
+                        if not matches:
                             return self.refused(
                                 application,
                                 old,
