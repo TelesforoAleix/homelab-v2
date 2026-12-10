@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "node/usr/local/sbin/homelab-health"
@@ -237,19 +238,45 @@ def test_state_is_private_and_docker_is_only_read(node):
     assert all(call.startswith("ps -a ") for call in calls if call.startswith("ps"))
 
 
-def test_reviewed_watch_list_names_the_four_projects():
-    assert json.loads(WATCH.read_text()) == {
-        "homelab": [
-            "api",
-            "runs",
-            "postgres",
-            "litellm",
-            "llama-embed",
-            "llama-embed-large",
-            "package-proxy",
-            "worker",
-        ],
-        "deployer-factory": ["runner", "sessions", "intake", "ui"],
-        "homelab-fence": ["cli-proxy"],
-        "med-ask": ["app", "public", "postgres", "cloudflared"],
+# Map (project, service) to the reason it must not be watched.
+UNWATCHED_SERVICES: dict[tuple[str, str], str] = {}
+
+
+def test_watch_list_names_the_four_projects():
+    watch = json.loads(WATCH.read_text())
+    assert set(watch) == {"homelab", "deployer-factory", "homelab-fence", "med-ask"}
+    assert set(watch["med-ask"]) == {"app", "public", "postgres", "cloudflared"}
+
+
+@pytest.mark.parametrize(
+    ("project", "path", "format"),
+    [
+        ("homelab", "compose.yaml", "yaml"),
+        ("homelab-fence", "node/opt/homelab-fence/compose.yaml", "yaml"),
+        ("deployer-factory", "node/etc/homelab-deployer/factory.json", "json"),
+    ],
+)
+def test_watch_list_matches_defined_services(project, path, format):
+    watch = json.loads(WATCH.read_text())
+    content = (ROOT / path).read_text()
+    definition = yaml.safe_load(content) if format == "yaml" else json.loads(content)
+    defined = set(definition["services"])
+    watched = set(watch[project])
+    excluded = {
+        service
+        for (name, service), reason in UNWATCHED_SERVICES.items()
+        if name == project and reason
     }
+    missing = defined - watched - excluded
+    extra = watched - defined
+    messages = [
+        *(
+            f"Add {project}/{service} to node/etc/homelab-health/watch.json"
+            for service in sorted(missing)
+        ),
+        *(
+            f"Remove {project}/{service} from node/etc/homelab-health/watch.json"
+            for service in sorted(extra)
+        ),
+    ]
+    assert not messages, "\n".join(messages)
