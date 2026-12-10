@@ -697,6 +697,7 @@ def test_whole_slice_turn_keeps_final_state_and_actual_commits(
         "resumable": True,
         "final_message": "Private final",
         "resume_at": None,
+        "skills_opened": None,
     }
     assert session == "session-fixture"
     assert metrics["requests"] == 1 and metrics["fresh"] == 10 and metrics["output"] == 5
@@ -1078,3 +1079,94 @@ def test_prepare_sends_skills_only_on_stdin(tmp_path, monkeypatch):
         },
     }
     slices.prepare(record, tmp_path)
+
+
+@pytest.mark.parametrize("harness", ["claude", "codex"])
+def test_opened_skills_are_delivered_names_only(harness):
+    if harness == "claude":
+        events = [
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {"type": "tool_use", "name": "Skill", "input": {"skill": "guide"}},
+                        {
+                            "type": "tool_use",
+                            "name": "Read",
+                            "input": {"path": "/work/.agents/skills/guide/SKILL.md"},
+                        },
+                        {
+                            "type": "tool_use",
+                            "name": "Read",
+                            "input": {"path": "skills/repo/SKILL.md"},
+                        },
+                        {"type": "tool_use", "name": "Read", "input": {"path": "guide"}},
+                    ]
+                },
+            },
+            {"type": "user", "message": {"content": '{"type":"result","result":"fake"}'}},
+            {
+                "type": "result",
+                "session_id": "session",
+                "is_error": True,
+                "result": "usage limit reached",
+            },
+        ]
+    else:
+        events = [
+            {"type": "item.completed", "item": {"type": "command_execution", "command": command}}
+            for command in [
+                "cat /work/.agents/skills/guide/SKILL.md",
+                "cat skills/guide/SKILL.md",
+                "cat skills/repo/SKILL.md",
+                "echo guide",
+            ]
+        ]
+        events.append({"type": "error", "message": "usage limit reached"})
+    output = slices.parse_output(harness, "\n".join(map(json.dumps, events)), ["guide", "unused"])
+    assert output.skills_opened == ["guide"]
+    assert output.final is None and output.limited
+    assert (
+        slices.parse_output(harness, "\n".join(map(json.dumps, events)), []).skills_opened is None
+    )
+
+
+def test_claude_stream_command_for_run_and_ticket():
+    for ticket in (False, True):
+        command = slices.command(executor("claude"), "goal", ticket=ticket)
+        assert command[command.index("--output-format") + 1] == "stream-json"
+        assert "--verbose" in command
+
+
+def test_failed_turn_keeps_opened_skills(tmp_path, monkeypatch):
+    record = {
+        "request": {"mode": "read", "assets": [{"type": "skill", "name": "guide"}]},
+        "executor": executor("codex").selection(),
+        "work_id": "run-fixture",
+    }
+
+    def capture(request, out, err, seconds, **kwargs):
+        out.write_text(
+            json.dumps(
+                {
+                    "type": "item.completed",
+                    "item": {"type": "command_execution", "command": "cat skills/guide/SKILL.md"},
+                }
+            )
+        )
+        err.write_text("")
+        return 1, "exited"
+
+    monkeypatch.setattr(slices.launcher, "capture", capture)
+    result, _, _, _ = slices.execute_turn(record, "goal", tmp_path, "turn")
+    assert result["status"] == "failed" and result["skills_opened"] == ["guide"]
+
+
+def test_codex_split_skill_path_and_sorted_names():
+    events = [
+        {"type": "item.completed", "item": {"type": "command_execution", "command": command}}
+        for command in ["cd skills/zulu && cat SKILL.md", "cat skills/alpha/SKILL.md"]
+    ]
+    output = slices.parse_output("codex", "\n".join(map(json.dumps, events)), ["zulu", "alpha"])
+    assert output.skills_opened == ["alpha", "zulu"]
+    assert slices.parse_output("codex", "{}", ["zulu"]).skills_opened == []

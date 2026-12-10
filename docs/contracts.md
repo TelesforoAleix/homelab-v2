@@ -26,6 +26,8 @@ moved, and put incompatible changes under a new version that runs beside the old
   keeps working after a provider rollback; senders still send none. `GET /v1/contracts/usage`
   (`runs:read`) reports accepted shapes and unknown field paths, recorded by
   `src/homelab/api/contract_usage.py`; see [runs.md](runs.md#contract-usage).
+- **Answers:** attempts may include the optional `skills_opened` field; its meaning is in
+  [run-api.md](run-api.md#requests-and-observations).
 - **Shapes:** `unversioned` counts every accepted request, including bodiless POSTs.
   Removing the optional request and message property produced no breaking finding in `compat`,
   so that removal has no break declaration. The added `inspect` role is an expand step;

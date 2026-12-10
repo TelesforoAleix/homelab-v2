@@ -439,7 +439,7 @@ def test_record_builder_output_validates_without_a_database():
     from homelab.contracts.run_api import RunRecord
 
     now = datetime.now(UTC)
-    attempt = (1, "done", None, now, now, "h" * 64, "run", 0, 3, 10, 5, 7, 0.5, 90.0)
+    attempt = (1, "done", None, now, now, "h" * 64, "run", 0, 3, 10, 5, 7, 0.5, 90.0, ["guide"])
 
     class Connection:
         def __init__(self, rows):

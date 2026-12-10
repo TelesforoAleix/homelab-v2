@@ -170,7 +170,8 @@ def command(
     return [
         *result,
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         *([] if ticket else ["--json-schema", json.dumps(SCHEMA)]),
         *([] if stdin else ["--", prompt]),
     ]
@@ -181,6 +182,7 @@ class Output:
     session: str | None = None
     final: dict | None = None
     limited: bool = False
+    skills_opened: list[str] | None = None
     metrics: dict = field(
         default_factory=lambda: {"requests": 0, "fresh": 0, "cached": 0, "output": 0, "usd": None}
     )
@@ -191,8 +193,20 @@ LIMIT_MESSAGE = re.compile(
 )
 
 
-def parse_output(harness, text):
-    result = Output()
+def parse_output(harness, text, skills=()):
+    result = Output(skills_opened=[] if skills else None)
+    opened = set()
+
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for item in value.values():
+                yield from strings(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from strings(item)
+
     for line in text.splitlines():
         try:
             event = json.loads(line)
@@ -201,6 +215,27 @@ def parse_output(harness, text):
             session = event.get("thread_id") if harness == "codex" else event.get("session_id")
             if isinstance(session, str) and re.fullmatch(r"[A-Za-z0-9._:-]{1,200}", session):
                 result.session = session
+            if harness == "claude" and event.get("type") == "assistant":
+                for block in event.get("message", {}).get("content", []):
+                    if block.get("type") != "tool_use":
+                        continue
+                    inputs = block.get("input", {})
+                    for name in skills:
+                        if (block.get("name") == "Skill" and inputs.get("skill") == name) or (
+                            block.get("name") != "Skill"
+                            and any(f"skills/{name}/SKILL.md" in value for value in strings(inputs))
+                        ):
+                            opened.add(name)
+            elif harness == "codex" and event.get("type") == "item.completed":
+                item = event.get("item", {})
+                command_text = item.get("command", "")
+                if item.get("type") == "command_execution" and isinstance(command_text, str):
+                    for name in skills:
+                        if f"skills/{name}/SKILL.md" in command_text or (
+                            re.search(rf"skills/{re.escape(name)}(?![a-z0-9-])", command_text)
+                            and "SKILL.md" in command_text
+                        ):
+                            opened.add(name)
             candidate = None
             if harness == "codex":
                 item = event.get("item", {})
@@ -243,6 +278,8 @@ def parse_output(harness, text):
                     result.limited = True
         except (ValueError, TypeError, KeyError, AttributeError):
             continue
+    if skills:
+        result.skills_opened = sorted(opened)
     if result.final is not None:
         result.limited = False
     return result
@@ -345,14 +382,20 @@ def execute_turn(record, prompt, folder, turn_id, *, cancelled=lambda: False):
         code, stopped = launcher.capture(
             request, out, err, TURN_SECONDS, stdin=source, cancelled=cancelled
         )
-    output = parse_output(selected.harness, out.read_text(errors="replace"))
+    skills = [a["name"] for a in record["request"].get("assets", []) if a.get("type") == "skill"]
+    output = parse_output(selected.harness, out.read_text(errors="replace"), skills)
     output.metrics["seconds"] = time.monotonic() - started
     session = output.session or record.get("session_id")
 
     def failed(reason):
         # Keep measured usage even when the turn or its subsequent delivery fails.
         return (
-            {"status": "failed", "status_reason": reason, "resumable": False},
+            {
+                "status": "failed",
+                "status_reason": reason,
+                "resumable": False,
+                "skills_opened": output.skills_opened,
+            },
             session,
             [],
             output.metrics,
@@ -363,7 +406,12 @@ def execute_turn(record, prompt, folder, turn_id, *, cancelled=lambda: False):
     ):
         if not session:
             return failed("provider_lost")
-        return waiting_state(time.time() + 3600), session, [], output.metrics
+        return (
+            {**waiting_state(time.time() + 3600), "skills_opened": output.skills_opened},
+            session,
+            [],
+            output.metrics,
+        )
     if stopped != "exited" or code != 0 or output.final is None:
         return failed("sandbox_error" if stopped != "exited" else "executor_gave_up")
     if not session:
@@ -378,7 +426,12 @@ def execute_turn(record, prompt, folder, turn_id, *, cancelled=lambda: False):
         )
     except Exception as error:
         return failed(str(error) if isinstance(error, Refused) else "sandbox_error")
-    return final_state(output.final), session, commits, output.metrics
+    return (
+        {**final_state(output.final), "skills_opened": output.skills_opened},
+        session,
+        commits,
+        output.metrics,
+    )
 
 
 def codex_usage(folder, *, cancelled=lambda: False):

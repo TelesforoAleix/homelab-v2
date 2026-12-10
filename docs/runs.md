@@ -435,7 +435,12 @@ the clone has no harness logins. Offline data containers set the branch, fixed c
 final-message schema. Skill assets travel to checkout on stdin and are written under
 `.git/homelab-skills/.claude/skills/<name>/SKILL.md`; relative links under
 `.agents/skills/<name>` are excluded in `.git/info/exclude`. Collisions with repository
-paths fail checkout. Claude receives `--add-dir /work/.git/homelab-skills` on every turn
+paths fail checkout. Claude uses verbose stream JSON for whole runs and tickets. For delivered
+skills, each attempt records names seen in Claude `Skill` calls or other tool inputs containing
+`skills/<name>/SKILL.md`, and in completed Codex commands containing that path or both
+`skills/<name>` and `SKILL.md`. This is a lower bound: other reads are not counted.
+Only delivered skill names are recorded, not commands or tool content.
+Claude receives `--add-dir /work/.git/homelab-skills` on every turn
 with skills; Codex discovers the links alongside repository skills. Both harnesses receive
 the same files, including on resumed turns. Other assets enter the prompt.
 The harness gets its configured executor and the work policy/assets.

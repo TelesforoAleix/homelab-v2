@@ -217,6 +217,7 @@ class RunMetrics(Response):
 
 
 class Attempt(Response):
+    skills_opened: list[str] | None = None
     number: int
     status: str
     outcome: str | None

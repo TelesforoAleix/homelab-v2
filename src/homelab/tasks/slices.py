@@ -144,10 +144,11 @@ def complete(connection, saved, result, session, commits, metrics):
         resumable = result.get("resumable", False)
         connection.execute(
             """UPDATE homelab_task_attempts SET status = %s, reason = %s,
-            ended_at = clock_timestamp() WHERE task_id = %s AND number = %s""",
+            ended_at = clock_timestamp(), skills_opened = %s WHERE task_id = %s AND number = %s""",
             (
                 "failed" if status == "failed" or reason == "usage_limit" else "done",
                 reason,
+                result.get("skills_opened"),
                 saved["task_id"],
                 saved["number"],
             ),
