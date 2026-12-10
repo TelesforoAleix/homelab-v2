@@ -194,13 +194,14 @@ units, `/etc/homelab-health` and `/var/lib/homelab-health` and reload units.
 
 ## Node file drift
 
-`homelab-drift.timer` checks the checkout's regular `node/` files against their installed
+`homelab-drift.timer` checks the checkout's git-tracked `node/` files against their installed
 paths ten minutes after boot and hourly. It compares content SHA-256; for `/etc/fstab` and
 `/etc/crypttab`, every non-empty repository line must occur in the installed file, which may
 contain extra lines. Missing, non-regular or unreadable installed files differ. A drift seen
 on two consecutive checks is sent once; a recovery follows when it matches again. Failed sends
 are retried. Open drifts are in `/var/lib/homelab-drift/state.json` (`0600`). A locked data
-volume or missing checkout skips the check.
+volume skips the check. An unreadable or missing checkout fails the unit. The unit holds
+`CAP_DAC_READ_SEARCH` because the checkout sits under a directory root does not own.
 
 From the checkout, show each diff before installing (exit 1 means different; other errors stop
 installation), then install the script, notifier and units:
@@ -224,6 +225,8 @@ For a new file, compare with `/dev/null` instead of its missing installed path. 
 backup and validation steps in [Installing host files](host-files.md#steps).
 
 ## Rebuilding the node
+
+The drift check installation and its checkout access are described in [Node file drift](#node-file-drift).
 
 Recovery is a rebuild from sources. No node backup exists or will be made. Host files come
 from `node/`, code from this public GitHub repository, and Brain notes from their own GitHub

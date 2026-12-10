@@ -15,14 +15,24 @@ VOLUME = "/srv/homelab"
 CHECKOUT = Path("/srv/homelab/homelab-v2/node")
 STATE = Path("/var/lib/homelab-drift/state.json")
 NOTIFY = "/usr/local/sbin/homelab-notify.sh"
+GIT = "/usr/bin/git"
 FRAGMENTS = {"/etc/fstab", "/etc/crypttab"}
 
 
 def problems() -> list[str]:
     found = []
-    for source in sorted(CHECKOUT.rglob("*")):
-        if not source.is_file():
+    with os.scandir(CHECKOUT):
+        pass
+    tracked = subprocess.run(
+        [GIT, "-C", str(CHECKOUT.parent), "ls-files", "-z", "--", "node"],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    ).stdout
+    for path in sorted(tracked.split(b"\0")):
+        if not path:
             continue
+        source = CHECKOUT.parent / os.fsdecode(path)
         relative = source.relative_to(CHECKOUT)
         name = "/" + relative.as_posix()
         target = ROOT / relative
@@ -77,9 +87,16 @@ def send(text: str) -> bool:
     return result.returncode == 0
 
 
+class CheckoutUnreadable(Exception):
+    pass
+
+
 def check(now: datetime | None = None) -> int:
     now = now or datetime.now(UTC)
-    found = problems()
+    try:
+        found = problems()
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise CheckoutUnreadable from error
     previous = load_state()
     current = {}
     alerts = []
@@ -114,10 +131,13 @@ def check(now: datetime | None = None) -> int:
 
 
 def main() -> int:
-    if not os.path.ismount(VOLUME) or not CHECKOUT.is_dir():
+    if not os.path.ismount(VOLUME):
         return 0
     try:
         return check()
+    except CheckoutUnreadable:
+        print("homelab-drift: checkout unreadable", file=sys.stderr)
+        return 1
     except OSError as error:
         print(f"homelab-drift: check failed ({error.__class__.__name__})", file=sys.stderr)
         return 1

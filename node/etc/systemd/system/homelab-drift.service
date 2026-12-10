@@ -17,7 +17,8 @@ UMask=0077
 
 # --- Privilege -------------------------------------------------------------
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+# The checkout sits under a directory root does not own.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 AmbientCapabilities=
 
 # --- Filesystem ------------------------------------------------------------

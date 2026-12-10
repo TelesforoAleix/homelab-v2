@@ -1,6 +1,7 @@
 import importlib.machinery
 import importlib.util
 import json
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,6 +21,7 @@ def node(tmp_path, monkeypatch):
     checkout = tmp_path / "checkout/node"
     root.mkdir()
     checkout.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(checkout.parent)], check=True)
     monkeypatch.setattr(drift, "ROOT", root)
     monkeypatch.setattr(drift, "CHECKOUT", checkout)
     monkeypatch.setattr(drift, "STATE", tmp_path / "state/state.json")
@@ -32,6 +34,8 @@ def put(root, path, text):
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text)
+    if root.name == "node":
+        subprocess.run(["git", "-C", str(root.parent), "add", "--", "node"], check=True)
 
 
 def test_match_and_drift_recovery(node):
@@ -77,13 +81,41 @@ def test_fragments(node):
     assert len(messages) == 1
 
 
-def test_unmounted_or_missing_checkout(node, monkeypatch):
-    drift, _, checkout, messages = node
+def test_unmounted_volume(node, monkeypatch, capsys):
+    drift, _, _, messages = node
     monkeypatch.setattr(drift.os.path, "ismount", lambda path: False)
     assert drift.main() == 0
+    assert capsys.readouterr().err == ""
+    assert messages == []
+
+
+def test_untracked_file_is_ignored(node):
+    drift, _, checkout, messages = node
+    (checkout / "untracked").write_text("content")
+    assert drift.check(NOW) == 0
+    assert drift.check(NOW) == 0
+    assert messages == []
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_mounted_checkout_unreadable(node, monkeypatch, capsys, missing):
+    drift, _, checkout, messages = node
     monkeypatch.setattr(drift.os.path, "ismount", lambda path: True)
-    checkout.rmdir()
-    assert drift.main() == 0
+    if missing:
+        checkout.rmdir()
+    else:
+        monkeypatch.setattr(drift, "problems", lambda: (_ for _ in ()).throw(PermissionError()))
+    assert drift.main() == 1
+    assert capsys.readouterr().err == "homelab-drift: checkout unreadable\n"
+    assert messages == []
+
+
+def test_failing_git(node, monkeypatch, capsys):
+    drift, _, _, messages = node
+    monkeypatch.setattr(drift.os.path, "ismount", lambda path: True)
+    monkeypatch.setattr(drift, "GIT", "/bin/false", raising=False)
+    assert drift.main() == 1
+    assert capsys.readouterr().err == "homelab-drift: checkout unreadable\n"
     assert messages == []
 
 
