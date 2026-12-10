@@ -1273,3 +1273,8 @@ Other roles keep `cli-run` without browser MCP configuration. Factory's manifest
 `ui-readonly` for the browser to walk. The inspection report describes the installed UI and
 belongs in Factory's private run records, outside PRs: observations can contain private UI
 content and concern an installed release, rather than a source change to review.
+
+
+**2026-12-10 — Whole runs receive skills as files.** Skill assets live in the work copy's
+`.git` directory with excluded relative links for Codex and an added directory for Claude.
+This needs no new launcher mount or fence change.

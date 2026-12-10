@@ -537,3 +537,23 @@ def test_read_only_harness_refuses_write_before_storage(monkeypatch, role):
             repositories={"example/repo": "trunk"},
         )
     assert error.value.status == 422 and error.value.code == "invalid_request"
+
+
+@pytest.mark.parametrize("names", [["Bad"], ["a" * 65], ["-bad"], ["bad--name"], ["same", "same"]])
+def test_invalid_skill_names_refused(names):
+    from pydantic import ValidationError
+
+    from homelab.contracts.run_api import RunRequest
+
+    assets = [
+        {
+            "name": name,
+            "type": "skill",
+            "version": "1",
+            "text": "fixture",
+            "sha256": hashlib.sha256(b"fixture").hexdigest(),
+        }
+        for name in names
+    ]
+    with pytest.raises(ValidationError):
+        RunRequest.model_validate(body(assets=assets))

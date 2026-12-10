@@ -906,3 +906,175 @@ def test_only_inspect_turn_gets_browser_profile_and_mcp(
             }
     else:
         assert not any("mcp" in arg or "browser" in arg for arg in command)
+
+
+def test_checkout_skill_files_and_collisions(tmp_path):
+    import subprocess
+    import sys
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout
+
+    git("init", "-q", "--template=")
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "base",
+    )
+    base = git("rev-parse", "HEAD").strip()
+    spec = json.dumps({"base": base, "branch": "slice/test", "schema": {}})
+    script = slices.CHECKOUT.replace("/work", str(tmp_path))
+
+    def run(assets):
+        return subprocess.run(
+            [sys.executable, "-c", script, spec],
+            input=json.dumps(assets),
+            text=True,
+            capture_output=True,
+            cwd=tmp_path,
+        )
+
+    assert run([]).returncode == 0
+    assert not (tmp_path / ".git/info/exclude").exists()
+    own = tmp_path / ".agents/skills/own"
+    own.mkdir(parents=True)
+    (own / "SKILL.md").write_text("repository skill")
+    git("add", ".agents/skills/own")
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "own skill",
+    )
+    assets = [{"name": name, "text": "fixture " + name} for name in ("one", "two")]
+    result = run(assets)
+    assert result.returncode == 0, result.stderr
+    for asset in assets:
+        link = tmp_path / ".agents/skills" / asset["name"]
+        assert link.is_symlink() and not link.readlink().is_absolute()
+        assert (link / "SKILL.md").read_text() == asset["text"]
+    assert git("status", "--porcelain") == ""
+    git("add", "-A")
+    assert git("diff", "--cached", "--name-only") == ""
+    git("stash", "-u")
+    git("clean", "-fd")
+    assert (tmp_path / ".agents/skills/one").is_symlink()
+    assert (own / "SKILL.md").read_text() == "repository skill"
+
+
+@pytest.mark.parametrize(
+    "obstacle", ["same", "agents-link", "agents-file", "skills-link", "skills-file"]
+)
+def test_checkout_refuses_skill_collisions(tmp_path, obstacle):
+    import subprocess
+    import sys
+
+    subprocess.run(["git", "init", "-q", "--template=", str(tmp_path)], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(tmp_path),
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "--allow-empty",
+            "-qm",
+            "base",
+        ],
+        check=True,
+    )
+    base = subprocess.check_output(
+        ["git", "-C", str(tmp_path), "rev-parse", "HEAD"], text=True
+    ).strip()
+    agents = tmp_path / ".agents"
+    if obstacle.startswith("skills") or obstacle == "same":
+        agents.mkdir()
+        target = agents / "skills"
+    else:
+        target = agents
+    if obstacle == "same":
+        target.mkdir()
+        (target / "one").mkdir()
+    elif obstacle.endswith("link"):
+        target.symlink_to(tmp_path, target_is_directory=True)
+    else:
+        target.write_text("fixture")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            slices.CHECKOUT.replace("/work", str(tmp_path)),
+            json.dumps({"base": base, "branch": "slice/test", "schema": {}}),
+        ],
+        input=json.dumps([{"name": "one", "text": "fixture"}]),
+        text=True,
+        capture_output=True,
+        cwd=tmp_path,
+    )
+    assert result.returncode != 0 and "one" in result.stderr
+
+
+@pytest.mark.parametrize("harness", ["codex", "claude"])
+@pytest.mark.parametrize("session", [None, "session"])
+def test_turn_skills(harness, session, tmp_path, monkeypatch):
+    assets = [
+        {"name": "guide", "type": "skill", "text": "private skill"},
+        {"name": "other", "type": "text", "text": "other text"},
+    ]
+    record = {
+        "request": {"mode": "read", "assets": assets},
+        "executor": executor(harness).selection(),
+        "work_id": "run-fixture",
+        "session_id": session,
+    }
+
+    def capture(request, out, err, seconds, *, stdin, **kwargs):
+        payload = json.load(stdin)
+        assert payload["assets"] == ([] if session else [assets[1]])
+        assert ("--add-dir" in request["command"]) == (harness == "claude")
+        assert "private skill" not in json.dumps(request)
+        out.write_text("")
+        err.write_text("")
+        return 1, "exited"
+
+    monkeypatch.setattr(slices.launcher, "capture", capture)
+    slices.execute_turn(record, "goal", tmp_path, "turn")
+
+
+def test_prepare_sends_skills_only_on_stdin(tmp_path, monkeypatch):
+    monkeypatch.setattr(slices.launcher, "request", lambda request: None)
+    monkeypatch.setattr(slices, "installation_token", lambda repository: "token")
+    monkeypatch.setattr(slices, "remote_refs", lambda *args: ("main", {"main": "a" * 40}))
+    skill = {"type": "skill", "name": "guide", "text": "private skill"}
+
+    def capture(request, out, err, seconds, **kwargs):
+        if request["shape"] == "data":
+            assert json.load(kwargs["stdin"]) == [skill]
+            assert "private skill" not in json.dumps(request)
+        return 0, "exited"
+
+    monkeypatch.setattr(slices.launcher, "capture", capture)
+    record = {
+        "id": SimpleNamespace(hex="a" * 32),
+        "request": {
+            "repository": "owner/repo",
+            "branch": "slice/test",
+            "base_commit": "a" * 40,
+            "mode": "write",
+            "assets": [skill, {"type": "text"}],
+        },
+    }
+    slices.prepare(record, tmp_path)

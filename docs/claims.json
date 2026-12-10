@@ -2622,22 +2622,22 @@
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      79,
-      98
+      80,
+      96
      ]
     },
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      163,
-      165
+      170,
+      172
      ]
     },
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      233,
-      236
+      240,
+      243
      ]
     }
    ]
@@ -2654,8 +2654,8 @@
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      78,
-      78
+      80,
+      80
      ]
     },
     {
@@ -2711,8 +2711,8 @@
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      30,
-      32
+      31,
+      33
      ]
     },
     {
@@ -6164,8 +6164,8 @@
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      88,
-      88
+      89,
+      89
      ]
     },
     {

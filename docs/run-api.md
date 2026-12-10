@@ -18,7 +18,10 @@ none, as the published schemas say. Invalid types return
 `field` is the first error's path in schema field names (any other element is `*`) and
 `schema` is the SHA-256 of the committed document; no value is echoed. A bad asset digest
 returns `400 asset_hash_mismatch`. Asset digests cover UTF-8 text. Serialized assets together
-are limited to 200,000 UTF-8 bytes, with at most 32 entries. Requests are bounded to 4 MiB.
+are limited to 200,000 UTF-8 bytes, with at most 32 entries. A `skill` asset contains a complete
+`SKILL.md`; its name must be unique among skills, at most 64 characters, and match
+`[a-z0-9]+(-[a-z0-9]+)*`, or the request returns 422. Whole runs receive skills as files;
+other assets remain in the prompt. Requests are bounded to 4 MiB.
 
 Request and message bodies do not include `contract`. A legacy field is ignored and recorded as
 unknown; a retry with or without it compares equal. Every answer still carries `"contract": 1`.
