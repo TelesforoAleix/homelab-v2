@@ -1,6 +1,6 @@
 {
-  "homelab": ["api", "runs", "postgres", "litellm", "llama-embed", "llama-embed-large", "package-proxy", "worker"],
-  "deployer-factory": ["runner", "sessions", "intake", "ui"],
+  "homelab": ["api", "runs", "postgres", "litellm", "llama-embed", "llama-embed-large", "package-proxy", "worker", "browser"],
+  "deployer-factory": ["runner", "sessions", "intake", "ui", "ui-readonly"],
   "homelab-fence": ["cli-proxy"],
   "med-ask": ["app", "public", "postgres", "cloudflared"]
 }

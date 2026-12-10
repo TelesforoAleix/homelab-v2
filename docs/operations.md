@@ -165,6 +165,7 @@ failed send fails the unit, which alerts as `homelab-notify@health.service`; an 
 or recovery is retried at the next check. Open problems are in
 `/var/lib/homelab-health/state.json` (`0600`); the "since" time is the first check that saw the
 problem. With the data volume locked the check does nothing.
+A test compares the watch list with the files defining the local services.
 
 Install the script, the watch list and the two units as in step 6 of
 [Rebuilding the node](#rebuilding-the-node), after showing each diff, then:
