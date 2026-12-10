@@ -366,6 +366,7 @@ def test_real_retry_accepts_a_pre_overlay_request_fingerprint(api):
     run_id = post().json()["run_id"]
     historical = RunRequest.model_validate(body()).model_dump()
     del historical["work"]["overlay"]  # This field did not exist before the upgrade.
+    historical["contract"] = 1  # Stored hashes keep the field that requests no longer carry.
     digest = hashlib.sha256(
         json.dumps(historical, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -388,6 +389,17 @@ def test_responses_validate_against_the_contract_models(api):
     assert RunCreated.model_validate(created.json())
     run_id = created.json()["run_id"]
     task = claim.claim(api)
+    route = {"requested": "fixture"}
+    finish.record(
+        api,
+        finish.BeginAttempt(event="begin_attempt", task_id=task["id"], number=1, route=route),
+    )
+    finish.record(
+        api,
+        finish.EndAttempt(
+            event="end_attempt", task_id=task["id"], number=1, route=route, status="done"
+        ),
+    )
     finish.record(
         api,
         finish.EndTask(
