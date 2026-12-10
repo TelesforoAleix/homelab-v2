@@ -267,7 +267,7 @@ services:
 
   browser:
     image: mcr.microsoft.com/playwright/mcp:latest@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
-    command: ["--port", "8931", "--host", "0.0.0.0", "--allowed-hosts", "browser", "--isolated", "--output-dir", "/tmp/output"]
+    command: ["--port", "8931", "--host", "0.0.0.0", "--allowed-hosts", "browser:8931", "--isolated", "--output-dir", "/tmp/output"]
     networks: [browse]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

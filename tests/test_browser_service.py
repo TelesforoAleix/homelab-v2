@@ -27,7 +27,7 @@ def test_browser_is_isolated_and_hardened():
         "--host",
         "0.0.0.0",
         "--allowed-hosts",
-        "browser",
+        "browser:8931",
         "--isolated",
         "--output-dir",
         "/tmp/output",

@@ -28,7 +28,9 @@ moved, and put incompatible changes under a new version that runs beside the old
   `src/homelab/api/contract_usage.py`; see [runs.md](runs.md#contract-usage).
 - **Shapes:** `unversioned` counts every accepted request, including bodiless POSTs.
   Removing the optional request and message property produced no breaking finding in `compat`,
-  so the contract step has no break declaration.
+  so that removal has no break declaration. The added `inspect` role is an expand step;
+  its role-enum compatibility findings are declared below. See
+  [run-api.md](run-api.md#executors-and-current-capability).
 - **Declared breaks:** `contracts/run-api/breaks.json` lists deliberate breaks, each written by
   `factory-contracts declare-break` and bound to the base and revision schema hashes; CI's
   `compat` passes only those findings for exactly those hashes. Never edit it by hand.
@@ -92,7 +94,9 @@ moved, and put incompatible changes under a new version that runs beside the old
   `node/etc/homelab-launcher/profiles.json`. Operations and fields:
   [operations.md](operations.md#install-the-fixed-fence-launcher).
 - **Change safely:** add optional request fields that default to today's behaviour, as
-  `read_only`, `stdin` and `stream` did. A caller-list change is a guard change that needs the
+  `read_only`, `stdin` and `stream` did. `cli-inspect` adds the browser network and proxy
+  exception for uid 21020 only; existing profiles keep their boundaries. A caller-list change
+  is a guard change that needs the
   owner's review; restart the launcher, then every socket client, after installing it.
 
 ## deployer

@@ -172,7 +172,7 @@ BEGIN
     IF run_id IS NULL OR run_status = 'cancelled' THEN RETURN NEW; END IF;
     -- Whole-run conversations own their state, including waiting and resumable escalation.
     IF EXISTS (SELECT 1 FROM homelab_runs WHERE id = run_id
-               AND request->>'role' IN ('slice', 'cut', 'review')
+               AND request->>'role' IN ('slice', 'cut', 'review', 'inspect')
                AND request->>'eval' IS NULL) THEN RETURN NEW; END IF;
     run_reason = CASE
         WHEN NEW.reason IN ('check_failed', 'review_rejected', 'outside_allowed_files', 'interrupted')

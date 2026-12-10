@@ -501,3 +501,27 @@ def test_fingerprint_of_absent_contract_matches_a_stored_one():
         json.dumps(stored, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
     assert fingerprint(RunRequest.model_validate(without)) == digest
+
+
+@pytest.mark.parametrize("role", ["review", "inspect"])
+def test_read_only_harness_refuses_write_before_storage(monkeypatch, role):
+    from types import SimpleNamespace
+
+    from homelab.contracts.run_api import RunRequest
+    from homelab.tasks import runs as store
+    from homelab.tasks.store import RunError
+
+    monkeypatch.setenv("HOMELAB_RUN_ROLES", "review,inspect")
+    monkeypatch.setattr(store, "lock", lambda _: None)
+    monkeypatch.setattr(store, "by_request", lambda *a: None)
+    request = RunRequest.model_validate(body(role=role))
+    with pytest.raises(RunError) as error:
+        store.create(
+            SimpleNamespace(transaction=nullcontext),
+            "factory",
+            request,
+            load_executors()["review"]["standard"][0],
+            configure_job=None,
+            repositories={"example/repo": "trunk"},
+        )
+    assert error.value.status == 422 and error.value.code == "invalid_request"

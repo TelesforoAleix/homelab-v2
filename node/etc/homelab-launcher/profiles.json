@@ -20,6 +20,34 @@
       "stdin": false
     }
   },
+  "cli-inspect": {
+    "image": "homelab-fence:1",
+    "limits": {
+      "memory": "4g",
+      "memory_swap": "4g",
+      "cpus": "2",
+      "pids": 256
+    },
+    "network": [
+      "homelab-fence",
+      "homelab-browse"
+    ],
+    "mounts": {
+      "login": "/login:rw",
+      "work": "/work:rw",
+      "run": "/run/factory:rw",
+      "exports": "/work/repos/<id>:ro"
+    },
+    "timeout": null,
+    "optional": {
+      "read_only": false,
+      "stdin": false
+    },
+    "environment": [
+      "NO_PROXY=browser",
+      "no_proxy=browser"
+    ]
+  },
   "chat": {
     "image": "homelab-fence:1",
     "limits": {

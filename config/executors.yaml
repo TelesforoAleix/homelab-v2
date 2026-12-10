@@ -38,3 +38,13 @@ review:
   strong:
     - {harness: claude, model: sonnet}
     - {harness: codex, model: gpt-6.1-sol, effort: high}
+inspect:
+  light:
+    - {harness: claude, model: sonnet}
+    - {harness: codex, model: gpt-6.1-sol, effort: high}
+  standard:
+    - {harness: claude, model: sonnet}
+    - {harness: codex, model: gpt-6.1-sol, effort: high}
+  strong:
+    - {harness: claude, model: sonnet}
+    - {harness: codex, model: gpt-6.1-sol, effort: high}

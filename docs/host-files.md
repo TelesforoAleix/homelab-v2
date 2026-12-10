@@ -42,6 +42,12 @@ The directory and file mode of every repository directory under `node/` is in
 [Installed modes](operations.md#installed-modes), inside the rebuild procedure that applies
 them. Use those modes for every `sudo install`.
 
+The launcher's `cli-inspect` profile requires installing the launcher, `profiles.json` and
+`callers.json` together; follow [the launcher runbook](operations.md#install-the-fixed-fence-launcher)
+for the role enablement and browser checks. The Factory manifest installation is in
+[the deployer runbook](deployer.md#install-host-files). These use the existing 0755 script and
+0644 metadata modes; no credential changes are needed.
+
 The restore rehearsal helper `node/usr/local/sbin/homelab-restore-rehearsal` installs as
 `/usr/local/sbin/homelab-restore-rehearsal`, `root:root` `0755`, without a unit or restart.
 Its install, cleanup and rollback steps are in

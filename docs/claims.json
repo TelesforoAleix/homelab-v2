@@ -317,8 +317,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      935,
-      935
+      982,
+      982
      ]
     },
     {
@@ -342,8 +342,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      934,
-      934
+      936,
+      936
      ]
     },
     {
@@ -367,8 +367,8 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      936,
-      936
+      983,
+      983
      ]
     },
     {
@@ -387,13 +387,13 @@
     21,
     22
    ],
-   "text": "The launcher caller list admits uid 21020 for task, cli-run, bundle and usage.",
+   "text": "The launcher caller list admits uid 21020 for task, cli-run, bundle, usage and cli-inspect.",
    "sources": [
     {
      "path": "docs/operations.md",
      "lines": [
-      937,
-      937
+      984,
+      984
      ]
     },
     {
@@ -2753,8 +2753,8 @@
    "id": "con-run-api-breaks",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    32,
-    34
+    34,
+    36
    ],
    "text": "CI's run-api compat check passes only the breaks declared in contracts/run-api/breaks.json.",
    "sources": [
@@ -2771,8 +2771,8 @@
    "id": "con-decisions-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    40,
-    40
+    42,
+    42
    ],
    "text": "The decisions API is defined in decisions.py with the table in decisions.sql.",
    "sources": [
@@ -2796,8 +2796,8 @@
    "id": "con-decisions-scope",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    38,
-    38
+    40,
+    40
    ],
    "text": "POST /v1/decisions requires a bearer run key whose scopes include decisions:write.",
    "sources": [
@@ -2835,8 +2835,8 @@
    "id": "con-gateway-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    51,
-    52
+    53,
+    54
    ],
    "text": "Purposes live in config/litellm.yaml, policy in litellm_hooks.py, and the homelab-models network in compose.yaml.",
    "sources": [
@@ -2867,8 +2867,8 @@
    "id": "con-gateway-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    49,
-    49
+    51,
+    51
    ],
    "text": "The Telegram bot posts to HOMELAB_MODELS_BASE_URL plus /chat/completions with the model frontline.",
    "sources": [
@@ -2885,8 +2885,8 @@
    "id": "con-media-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    62,
-    63
+    64,
+    65
    ],
    "text": "Media models are in media_model_list in config/litellm.yaml, video job metadata in video_jobs.py and image cost accounting in image_costs.py.",
    "sources": [
@@ -2924,8 +2924,8 @@
    "id": "con-media-provider",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    60,
-    60
+    62,
+    62
    ],
    "text": "The gateway handles video routes and the api serves GET /v1/images/cost.",
    "sources": [
@@ -2949,8 +2949,8 @@
    "id": "con-knowledge-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    72,
-    72
+    74,
+    74
    ],
    "text": "app.py defines KnowledgeQuery and the query and answer routes.",
    "sources": [
@@ -2981,8 +2981,8 @@
    "id": "con-knowledge-user",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    71,
-    71
+    73,
+    73
    ],
    "text": "The bot's /ask posts the question as JSON to /v1/knowledge/answer, which the api serves.",
    "sources": [
@@ -3020,8 +3020,8 @@
    "id": "con-knowledge-fields",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    74,
-    74
+    76,
+    76
    ],
    "text": "The answer response has answer, refused and sources.",
    "sources": [
@@ -3038,8 +3038,8 @@
    "id": "con-client-env",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    81,
-    82
+    83,
+    84
    ],
    "text": "Settings define models_base_url with default http://litellm:4000/v1.",
    "sources": [
@@ -3056,8 +3056,8 @@
    "id": "con-launcher-version",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    88,
-    88
+    90,
+    90
    ],
    "text": "The launcher socket unit listens on /run/homelab-launcher.sock, and the launcher reads one newline-terminated JSON line of at most 64 KiB per connection.",
    "sources": [
@@ -3078,8 +3078,8 @@
     {
      "path": "node/usr/local/sbin/homelab-launcher",
      "lines": [
-      683,
-      699
+      703,
+      719
      ]
     }
    ]
@@ -3088,8 +3088,8 @@
    "id": "con-launcher-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    89,
-    90
+    91,
+    92
    ],
    "text": "Callers 21010, 21011 and 21020 are permitted launcher profiles.",
    "sources": [
@@ -3106,8 +3106,8 @@
    "id": "con-launcher-optional",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    94,
-    95
+    96,
+    99
    ],
    "text": "read_only, stdin and stream are optional launcher fields defaulting to false.",
    "sources": [
@@ -3121,8 +3121,8 @@
     {
      "path": "node/usr/local/sbin/homelab-launcher",
      "lines": [
-      65,
-      65
+      77,
+      77
      ]
     }
    ]
@@ -3131,8 +3131,8 @@
    "id": "con-deployer-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    101,
-    101
+    105,
+    105
    ],
    "text": "uid 21010 may only install through the deployer; uid 0 may install and roll back.",
    "sources": [
@@ -3149,8 +3149,8 @@
    "id": "con-deployer-fields",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    105,
-    106
+    109,
+    110
    ],
    "text": "The deployer requires exactly the manifest's seven fields, and automatic lists factory.",
    "sources": [
@@ -3181,8 +3181,8 @@
    "id": "con-change-classes",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    110,
-    110
+    114,
+    114
    ],
    "text": "change-classes lines are a class followed by a pattern.",
    "sources": [
@@ -3199,8 +3199,8 @@
    "id": "con-change-classes-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    111,
-    112
+    115,
+    116
    ],
    "text": "The change-classes file is read by the runner before a merge and the deployer before an install.",
    "sources": [
@@ -3217,8 +3217,8 @@
    "id": "con-change-classes-self",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    115,
-    115
+    119,
+    119
    ],
    "text": "Files under .github are class 4.",
    "sources": [
@@ -3235,8 +3235,8 @@
    "id": "con-bot-orders-routes",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    119,
-    119
+    123,
+    123
    ],
    "text": "The order listener offers exactly GET /orders and POST /orders/<id>/ack on TCP 8110.",
    "sources": [
@@ -3260,8 +3260,8 @@
    "id": "con-inbox-commands",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    129,
-    129
+    133,
+    133
    ],
    "text": "homelab-inbox accepts list, file and done.",
    "sources": [
@@ -3278,8 +3278,8 @@
    "id": "con-queue-notice",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    139,
-    139
+    143,
+    143
    ],
    "text": "homelab-queue-notice takes text on stdin, optionally with --task.",
    "sources": [
@@ -3296,8 +3296,8 @@
    "id": "con-queue-notice-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    140,
-    141
+    144,
+    145
    ],
    "text": "The Mac queue calls homelab-queue-notice.",
    "sources": [
@@ -3314,8 +3314,8 @@
    "id": "con-mac-router-files",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    151,
-    153
+    155,
+    157
    ],
    "text": "offer.py writes public/homelab-offer.json, the router creates public/homelab-profile.json when it is absent, and providers.py reads the offer from the router's /homelab-offer.json.",
    "sources": [
@@ -3346,8 +3346,8 @@
    "id": "con-mac-router-strict",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    155,
-    155
+    159,
+    159
    ],
    "text": "The offer reader forbids unknown fields.",
    "sources": [
@@ -3364,8 +3364,8 @@
    "id": "con-mac-listener",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    160,
-    160
+    164,
+    164
    ],
    "text": "The listener runs on TCP 8091 and the bot posts to /backup with an empty body.",
    "sources": [
@@ -3389,8 +3389,8 @@
    "id": "con-profile-version",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    169,
-    169
+    173,
+    173
    ],
    "text": "homelab-profile accepts profiles.json versions 1 and 2.",
    "sources": [
@@ -3407,8 +3407,8 @@
    "id": "con-profile-fields",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    175,
-    176
+    179,
+    180
    ],
    "text": "The menu app decodes a services map whose entries carry optional allowed, state and running fields.",
    "sources": [
@@ -3432,8 +3432,8 @@
    "id": "con-context",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    180,
-    180
+    184,
+    184
    ],
    "text": "The context server runs docker with stdin and no network.",
    "sources": [
@@ -3450,8 +3450,8 @@
    "id": "con-context-tools",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    184,
-    185
+    188,
+    189
    ],
    "text": "Serena's configuration lists six fixed tools: find_symbol, get_symbols_overview, find_referencing_symbols, find_declaration, find_implementations and search_for_pattern.",
    "sources": [
@@ -3468,8 +3468,8 @@
    "id": "con-postgres",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    189,
-    189
+    193,
+    193
    ],
    "text": "Postgres 17 has the fixed address 172.18.0.2 on the default network.",
    "sources": [
@@ -3486,8 +3486,8 @@
    "id": "con-postgres-dump",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    195,
-    195
+    199,
+    199
    ],
    "text": "homelab-dump dumps every non-template database.",
    "sources": [
@@ -4272,8 +4272,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1662,
-    1664
+    1688,
+    1690
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4311,8 +4311,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1670,
-    1672
+    1696,
+    1698
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4336,8 +4336,8 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1674,
-    1674
+    1700,
+    1700
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
@@ -4354,8 +4354,8 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1686,
-    1686
+    1712,
+    1712
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
@@ -4372,8 +4372,8 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1687,
-    1692
+    1713,
+    1718
    ],
    "text": "A daily persistent timer alerts through the notifier when the last good copy by either path is more than two days old or missing.",
    "sources": [
@@ -4411,8 +4411,8 @@
    "id": "ops-manage-routes",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1851,
-    1851
+    1877,
+    1877
    ],
    "text": "The api serves /v1/manage/routes and /v1/manage/providers.",
    "sources": [
@@ -4436,8 +4436,8 @@
    "id": "ops-manage-providers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1862,
-    1863
+    1888,
+    1889
    ],
    "text": "Local provider checks call /models with a two-second timeout and cache the state for 30 seconds.",
    "sources": [
@@ -4461,8 +4461,8 @@
    "id": "ops-manage-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1864,
-    1864
+    1890,
+    1890
    ],
    "text": "documents() computes version as the SHA-256 digest of raw route table bytes.",
    "sources": [
@@ -4579,8 +4579,8 @@
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1258,
-    1258
+    1284,
+    1284
    ],
    "text": "The sudoers file is validated with visudo and installed with mode 0440, the file mode the installed-modes table gives for node/etc/sudoers.d.",
    "sources": [
@@ -4594,15 +4594,15 @@
     {
      "path": "docs/operations.md",
      "lines": [
-      1208,
-      1209
+      1234,
+      1235
      ]
     },
     {
      "path": "docs/operations.md",
      "lines": [
-      1225,
-      1225
+      1251,
+      1251
      ]
     }
    ]
@@ -4611,8 +4611,8 @@
    "id": "ops-mode-ssh",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1245,
-    1245
+    1271,
+    1271
    ],
    "text": "The SSH hardening file is installed with mode 0600.",
    "sources": [
@@ -4629,8 +4629,8 @@
    "id": "ops-mode-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1246,
-    1246
+    1272,
+    1272
    ],
    "text": "The ufw files are installed with mode 0640.",
    "sources": [
@@ -4647,8 +4647,8 @@
    "id": "ops-mode-polkit",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1259,
-    1259
+    1285,
+    1285
    ],
    "text": "rules.d is root:polkitd 0750 and the rule 0644.",
    "sources": [
@@ -4672,8 +4672,8 @@
    "id": "ops-mode-sbin",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1272,
-    1272
+    1298,
+    1298
    ],
    "text": "Scripts in /usr/local/sbin are installed 0755.",
    "sources": [
@@ -4690,8 +4690,8 @@
    "id": "ops-mode-units",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1251,
-    1251
+    1277,
+    1277
    ],
    "text": "Units are installed 0644.",
    "sources": [
@@ -4708,8 +4708,8 @@
    "id": "ops-mode-bot",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1264,
-    1264
+    1290,
+    1290
    ],
    "text": "Bot Python files are installed 0644.",
    "sources": [
@@ -5015,8 +5015,8 @@
    "id": "con-client-key",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    81,
-    82
+    83,
+    84
    ],
    "text": "Settings define models_api_key as a SecretStr with default homelab.",
    "sources": [
@@ -5176,8 +5176,8 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1674,
-    1674
+    1700,
+    1700
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
@@ -5194,8 +5194,8 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1674,
-    1674
+    1700,
+    1700
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
@@ -5219,8 +5219,8 @@
    "id": "ops-manage-table-path",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1864,
-    1864
+    1890,
+    1890
    ],
    "text": "The route table the management documents hash is config/litellm.yaml (TABLE).",
    "sources": [
@@ -5237,16 +5237,16 @@
    "id": "ops-launcher-recover-unfinished",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1098,
-    1100
+    1124,
+    1126
    ],
    "text": "task-recover asks Docker only about launcher records whose exit code is still null, and removes no record.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-launcher",
      "lines": [
-      965,
-      972
+      988,
+      999
      ]
     }
    ]
@@ -5255,8 +5255,8 @@
    "id": "ops-fence-login-mode",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1004,
-    1008
+    1029,
+    1033
    ],
    "text": "The fence accepts a login folder only as a real directory owned by 21000:21000 with mode 0700, 0710, 0701 or 0711.",
    "sources": [
@@ -5273,8 +5273,8 @@
    "id": "offsite-schedule",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1563,
-    1564
+    1589,
+    1590
    ],
    "text": "The offsite timer runs nightly at 01:00 UTC and catches missed runs.",
    "sources": [
@@ -5291,8 +5291,8 @@
    "id": "offsite-size-confirm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1566,
-    1568
+    1592,
+    1594
    ],
    "text": "Offsite streams into rclone rcat and confirms only after the single object size equals the encrypted byte count.",
    "sources": [
@@ -5323,8 +5323,8 @@
    "id": "offsite-failure-kills",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1571,
-    1572
+    1597,
+    1598
    ],
    "text": "A failed stream kills rclone before closing its input to prevent publishing a partial object.",
    "sources": [
@@ -5341,8 +5341,8 @@
    "id": "offsite-config-private",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1583,
-    1586
+    1609,
+    1612
    ],
    "text": "Offsite configuration uses a Cloudflare S3 remote with no_check_bucket and no_head and a bucket alias, stored root-only in a 0700 directory and 0600 file.",
    "sources": [
@@ -5359,8 +5359,8 @@
    "id": "offsite-failure-alert",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1569,
-    1570
+    1595,
+    1596
    ],
    "text": "Offsite failures alert through homelab-notify@offsite.service, which maps to the offsite service journal.",
    "sources": [
@@ -5384,8 +5384,8 @@
    "id": "offsite-sandbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1590,
-    1592
+    1616,
+    1618
    ],
    "text": "The offsite service mounts credentials and data read-only, writes only its copy state, and keeps only CAP_DAC_READ_SEARCH.",
    "sources": [
@@ -5448,8 +5448,8 @@
    "id": "offsite-utc-name",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1566,
-    1568
+    1592,
+    1594
    ],
    "text": "Offsite object names use UTC to the minute and the same timestamp as the last-good record.",
    "sources": [
@@ -5480,8 +5480,8 @@
    "id": "rehearsal-fetch",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1785,
-    1786
+    1811,
+    1812
    ],
    "text": "The rehearsal fetch selects the newest matching archive name, ignores probes, reports only name and size, and streams rclone cat using the private rclone configuration.",
    "sources": [
@@ -5512,8 +5512,8 @@
    "id": "rehearsal-extract",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1794,
-    1796
+    1820,
+    1822
    ],
    "text": "Rehearsal extraction requires a mounted data volume and 10 GiB free, creates a 0700 scratch directory, and uses the tar data filter.",
    "sources": [
@@ -5530,8 +5530,8 @@
    "id": "rehearsal-compare",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1797,
-    1800
+    1823,
+    1826
    ],
    "text": "The rehearsal compares originals discovered by glob, checks SHA-256 for equal size and second-precision mtime, and counts changed, copy-only and live-only files without failing.",
    "sources": [
@@ -5562,8 +5562,8 @@
    "id": "rehearsal-dumps",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1801,
-    1803
+    1827,
+    1829
    ],
    "text": "The rehearsal discovers the restored originals/postgres folder containing both required dump series and selects the newest dump of each.",
    "sources": [
@@ -5594,8 +5594,8 @@
    "id": "rehearsal-database-check",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1804,
-    1805
+    1830,
+    1831
    ],
    "text": "Rehearsal pg_restore uses exit-on-error and no-owner; table lists must match live, and restored/live table counts are recorded without a count equality requirement.",
    "sources": [
@@ -5619,8 +5619,8 @@
    "id": "rehearsal-platform",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1806,
-    1808
+    1832,
+    1834
    ],
    "text": "The rehearsal starts the API against the restored database with its startup migrations, then requires HTTP 200 with a JSON body from an in-container GET /v1/contracts/usage within 120 seconds using runs:read.",
    "sources": [
@@ -5651,8 +5651,8 @@
    "id": "rehearsal-api-settings",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1808,
-    1811
+    1834,
+    1837
    ],
    "sources": [
     {
@@ -5683,8 +5683,8 @@
    "id": "rehearsal-pending",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1815,
-    1817
+    1841,
+    1843
    ],
    "text": "The rehearsal inspects the runner image id and runs cplane pending with a mounted passwordless restored database URL file, recording only the output line count.",
    "sources": [
@@ -5708,8 +5708,8 @@
    "id": "rehearsal-report",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1818,
-    1821
+    1844,
+    1847
    ],
    "text": "Rehearsal reports contain stamp, optional object, step seconds/results/counts and total seconds, and are saved with mode 0600 under a private report directory before printing.",
    "sources": [
@@ -5754,8 +5754,8 @@
    "id": "rehearsal-isolation",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1828,
-    1829
+    1854,
+    1855
    ],
    "text": "Rehearsal containers use only the rehearsal network, never pull images, disable container logging and publish no ports; the network is internal.",
    "sources": [
@@ -5779,8 +5779,8 @@
    "id": "rehearsal-cleanup",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1832,
-    1834
+    1858,
+    1860
    ],
    "text": "The rehearsal cleans its containers, network and scratch on exit, including failure and termination signals, unless keep is requested; removal errors fail the command.",
    "sources": [
@@ -5811,8 +5811,8 @@
    "id": "rehearsal-cleanup-scope",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1842,
-    1842
+    1868,
+    1868
    ],
    "text": "Cleanup validates stamps and selects only rehearsal-labelled Docker resources with exact rehearsal names, and scratch folders with valid rehearsal stamps.",
    "sources": [
@@ -5836,8 +5836,8 @@
    "id": "rehearsal-failure-reasons",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1821,
-    1824
+    1847,
+    1850
    ],
    "text": "A failed rehearsal step adds a fixed reason for a known cause or the exception class name; an API timeout fails the run, skips later checks and returns nonzero.",
    "sources": [
@@ -5882,8 +5882,8 @@
    "id": "rehearsal-health-gateway",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1812,
-    1813
+    1838,
+    1839
    ],
    "text": "The rehearsal uses a data read instead of /health because health requests model gateway purposes and the rehearsal network is internal.",
    "sources": [
@@ -5921,8 +5921,8 @@
    "id": "ops-browser-stack",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1868,
-    1870
+    1894,
+    1896
    ],
    "text": "The browser is installed with the stack and removed on rollback through Compose orphan removal.",
    "sources": [
@@ -5946,8 +5946,8 @@
    "id": "ops-fence-uv-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    927,
-    927
+    929,
+    929
    ],
    "text": "The fence's uv follows pyproject.toml's required-version, and a test keeps them equal.",
    "sources": [
@@ -5979,7 +5979,7 @@
    "doc": "docs/operations.md",
    "doc_lines": [
     919,
-    920
+    922
    ],
    "text": "The deployer recreates services on every switch.",
    "sources": [
@@ -6059,6 +6059,81 @@
      "lines": [
       20,
       23
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ops-inspect-network",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    986,
+    990
+   ],
+   "text": "cli-inspect adds homelab-browse to homelab-fence and sets only NO_PROXY and no_proxy to browser; it retains the cli-run mounts, limits and options.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-launcher",
+     "lines": [
+      40,
+      63
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-launcher",
+     "lines": [
+      661,
+      665
+     ]
+    },
+    {
+     "path": "node/etc/homelab-launcher/profiles.json",
+     "lines": [
+      2,
+      50
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ops-inspect-caller",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    990,
+    991
+   ],
+   "text": "Only uid 21020 is permitted cli-inspect in the permanent caller list.",
+   "sources": [
+    {
+     "path": "node/etc/homelab-launcher/callers.json",
+     "lines": [
+      1,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "id": "con-run-inspect",
+   "doc": "docs/contracts.md",
+   "doc_lines": [
+    31,
+    32
+   ],
+   "text": "The run-api accepts the additional inspect role and its reverse-direction enum finding is declared as an expand step.",
+   "sources": [
+    {
+     "path": "src/homelab/contracts/run_api.py",
+     "lines": [
+      88,
+      88
+     ]
+    },
+    {
+     "path": "contracts/run-api/breaks.json",
+     "lines": [
+      22,
+      24
      ]
     }
    ]
@@ -6955,8 +7030,8 @@
     {
      "path": "node/usr/local/sbin/homelab-launcher",
      "lines": [
-      638,
-      638
+      653,
+      653
      ]
     }
    ]
@@ -6995,8 +7070,8 @@
     {
      "path": "node/usr/local/sbin/homelab-launcher",
      "lines": [
-      82,
-      88
+      94,
+      100
      ]
     }
    ]
@@ -7629,8 +7704,8 @@
     {
      "path": "node/usr/local/sbin/homelab-launcher",
      "lines": [
-      38,
-      43
+      40,
+      41
      ]
     }
    ]
@@ -7647,7 +7722,7 @@
    "doc": "docs/contracts.md",
    "doc_lines": [
     14,
-    34
+    36
    ]
   },
   {
@@ -7659,8 +7734,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    36,
-    44
+    38,
+    46
    ]
   },
   {
@@ -7677,8 +7752,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    46,
-    55
+    48,
+    57
    ]
   },
   {
@@ -7690,8 +7765,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    57,
-    66
+    59,
+    68
    ]
   },
   {
@@ -7703,8 +7778,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    68,
-    75
+    70,
+    77
    ]
   },
   {
@@ -7716,8 +7791,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    77,
-    84
+    79,
+    86
    ]
   },
   {
@@ -7730,8 +7805,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    86,
-    96
+    88,
+    100
    ]
   },
   {
@@ -7743,8 +7818,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    98,
-    106
+    102,
+    110
    ]
   },
   {
@@ -7756,8 +7831,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    108,
-    115
+    112,
+    119
    ]
   },
   {
@@ -7769,8 +7844,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    117,
-    125
+    121,
+    129
    ]
   },
   {
@@ -7782,8 +7857,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    127,
-    135
+    131,
+    139
    ]
   },
   {
@@ -7795,8 +7870,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    137,
-    144
+    141,
+    148
    ]
   },
   {
@@ -7809,8 +7884,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    146,
-    156
+    150,
+    160
    ]
   },
   {
@@ -7822,8 +7897,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    158,
-    165
+    162,
+    169
    ]
   },
   {
@@ -7835,8 +7910,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    167,
-    176
+    171,
+    180
    ]
   },
   {
@@ -7848,8 +7923,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    178,
-    185
+    182,
+    189
    ]
   },
   {
@@ -7862,8 +7937,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    187,
-    195
+    191,
+    199
    ]
   }
  ]

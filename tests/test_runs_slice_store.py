@@ -17,7 +17,7 @@ from tests.test_task_store import connection  # noqa: F401
 
 @pytest.fixture
 def enabled(api, monkeypatch):  # noqa: F811
-    monkeypatch.setenv("HOMELAB_RUN_ROLES", "slice,cut,review")
+    monkeypatch.setenv("HOMELAB_RUN_ROLES", "slice,cut,review,inspect")
     return api
 
 
@@ -157,6 +157,25 @@ def test_review_requires_read_mode(enabled):
     response = post(body(role="review"))
     assert response.status_code == 422
     assert enabled.execute("SELECT count(*) FROM homelab_runs").fetchone()[0] == 0
+
+
+def test_inspect_requires_read_mode(enabled):
+    response = post(body(role="inspect"))
+    assert response.status_code == 422
+    assert enabled.execute("SELECT count(*) FROM homelab_runs").fetchone()[0] == 0
+
+
+def test_inspect_owns_its_state_when_queue_task_finishes(enabled):
+    run_id = submitted(enabled, role="inspect", mode="read", branch=None)
+    claimed = slices.claim(enabled)
+    assert claimed["id"] == run_id
+    before = api_runs.read("factory", run_id)
+    assert before["status"] == "running"
+    enabled.execute(
+        "UPDATE homelab_tasks SET status = 'done', finished_at = now() WHERE id = %s",
+        (claimed["task_id"],),
+    )
+    assert api_runs.read("factory", run_id)["status"] == before["status"]
 
 
 def test_failed_harness_run_cancels_all_descendants(enabled):
@@ -309,7 +328,7 @@ def test_dispatcher_never_starts_more_than_two_cli_runs(monkeypatch, tmp_path):
         service.close()
 
 
-@pytest.mark.parametrize("role", ["slice", "cut", "review"])
+@pytest.mark.parametrize("role", ["slice", "cut", "review", "inspect"])
 def test_enabled_read_roles_and_default_branch_are_accepted(enabled, role):
     run_id = submitted(enabled, role=role, mode="read", branch=None)
     record = api_runs.read("factory", run_id)

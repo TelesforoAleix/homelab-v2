@@ -801,7 +801,7 @@ def test_images_file_security(tmp_path, monkeypatch, kind):
 
 
 def test_configuration_and_initial_callers(monkeypatch):
-    callers = {"0": list(PROFILES)}
+    callers = {"0": [p for p in PROFILES if p != "cli-inspect"]}
     monkeypatch.setattr(
         launcher,
         "protected_read",
@@ -810,10 +810,10 @@ def test_configuration_and_initial_callers(monkeypatch):
     assert launcher.load_configuration() == (PROFILES, callers)
     installed = json.loads((ROOT / "node/etc/homelab-launcher/callers.json").read_text())
     assert installed == {
-        "0": list(PROFILES),
+        "0": [p for p in PROFILES if p != "cli-inspect"],
         "21010": ["cli-run", "bundle", "usage"],
         "21011": ["chat", "cli-run", "bundle"],
-        "21020": ["task", "cli-run", "bundle", "usage"],
+        "21020": ["task", "cli-run", "bundle", "usage", "cli-inspect"],
     }
     callers = installed
     assert launcher.load_configuration() == (PROFILES, installed)
@@ -1141,3 +1141,80 @@ def test_peer_uid_is_unsigned():
             return struct.pack("iII", 123, 2**32 - 2, 42)
 
     assert launcher.peer_uid(Peer()) == 2**32 - 2
+
+
+@pytest.mark.parametrize("tool", ["codex", "claude"])
+def test_inspect_adds_only_browser_network_and_proxy_exception(env, tool):
+    request = {
+        **env.request,
+        "tool": tool,
+        "command": [tool, "exec" if tool == "codex" else "-p", "--", "Walk UI"],
+        "read_only": True,
+        "stdin": True,
+    }
+    ordinary, name = launcher.run_arguments(request, PROFILES)
+    inspected, inspect_name = launcher.run_arguments(
+        {**request, "profile": "cli-inspect"}, PROFILES
+    )
+    expected = ordinary.copy()
+    expected[expected.index("NO_PROXY=")] = "NO_PROXY=browser"
+    expected[expected.index("no_proxy=")] = "no_proxy=browser"
+    index = expected.index("--network") + 2
+    expected[index:index] = ["--network", "homelab-browse"]
+    assert inspected == expected and inspect_name == name
+    assert [inspected[i + 1] for i, arg in enumerate(inspected) if arg == "--network"] == [
+        "homelab-fence",
+        "homelab-browse",
+    ]
+
+
+@pytest.mark.parametrize("uid", [0, 21010, 21011, 21020, 21999])
+def test_only_runs_caller_can_inspect(uid):
+    callers = json.loads((ROOT / "node/etc/homelab-launcher/callers.json").read_text())
+    service = launcher.Launcher(PROFILES, callers)
+    if uid == 21020:
+        service.authorize(uid, "cli-inspect")
+    else:
+        with pytest.raises(launcher.Refused, match="profile_denied|unknown_uid"):
+            service.authorize(uid, "cli-inspect")
+
+
+def test_inspect_stdin_locking_and_recovery(env, monkeypatch, tmp_path):
+    work_id = "run-" + "a" * 32
+    env.work.rename(fence.WORK_ROOT / work_id)
+    request = {
+        **env.request,
+        "profile": "cli-inspect",
+        "folders": {"work": work_id, "run": "folder"},
+        "read_only": True,
+        "stdin": True,
+    }
+    env.service.callers["21020"] = ["task", "cli-run", "cli-inspect"]
+    monkeypatch.setattr(env.service, "container_exists", lambda _: False)
+    calls = []
+
+    def docker(args, **kwargs):
+        assert ("cli", work_id) in env.service.active_work
+        assert "Private inspection goal" in kwargs["stdin"].read().decode()
+        assert "NO_PROXY=browser" in args and "homelab-browse" in args
+        calls.append(args)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", docker)
+    source = tmp_path / "input.json"
+    source.write_text(json.dumps({"goal": "Private inspection goal", "assets": []}))
+    with source.open("rb") as stdin, open("/dev/null", "wb") as out:
+        fds = [out.fileno(), out.fileno(), stdin.fileno()]
+        env.service.active_work.add(("cli", work_id))
+        with pytest.raises(launcher.Refused, match="work_active"):
+            env.service.execute(21020, request, fds)
+        env.service.active_work.clear()
+        assert env.service.execute(21020, request, fds) == {"ok": True, "exit_code": 0}
+    assert len(calls) == 1 and not env.service.active_work
+    record = json.loads((env.state / "turn.json").read_text())
+    assert "Private" not in json.dumps(record) and record["profile"] == "cli-inspect"
+    env.service.write_record("turn", {**record, "exit_code": None})
+    monkeypatch.setattr(env.service, "container_exists", lambda _: True)
+    monkeypatch.setattr(env.service, "docker", lambda *args: calls.append(args))
+    assert env.service.execute(21020, {"op": "task-recover"}, []) == {"ok": True}
+    assert calls[-1] == ("rm", "-f", record["name"])

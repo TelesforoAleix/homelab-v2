@@ -85,7 +85,7 @@ class RunRequest(Tolerant):
     base_commit: str = Field(pattern=r"^[0-9a-f]{40,64}$")
     branch: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
     mode: Literal["write", "read"]
-    role: Literal["slice", "ticket", "cut", "review", "check"]
+    role: Literal["slice", "ticket", "cut", "review", "check", "inspect"]
     level: Literal["light", "standard", "strong"]
     work: Work
     assets: list[Asset] = Field(default_factory=list, max_length=32)
@@ -241,7 +241,7 @@ class RunRecord(Response):
     repository: str
     branch: str | None
     mode: Literal["write", "read"]
-    role: Literal["slice", "ticket", "cut", "review", "check"]
+    role: Literal["slice", "ticket", "cut", "review", "check", "inspect"]
     level: Literal["light", "standard", "strong"]
     status: RunStatus
     status_reason: str | None

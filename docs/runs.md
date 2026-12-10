@@ -48,7 +48,7 @@ cannot skip a late commit. Unlinked legacy tasks keep their existing queue behav
 
 Queued cancellation records `cancelled_by_client` and cancels descendants; cancellation after
 claim returns `409 not_resumable`. Ticket messages also return `not_resumable` because that path
-cannot resume a conversation. Slice, cut and review requests return
+cannot resume a conversation. Slice, cut, review and inspect requests return
 `409 role_not_available` unless `HOMELAB_RUN_ROLES` enables the role (empty by default).
 Read mode for tickets/checks or disabled roles and any supplied `limits` return 409 with
 `status_reason:role_not_available` and a message that they arrive with the execution service,
@@ -59,7 +59,7 @@ Goals, assets and final messages are never logged.
 Eval marks are `{set, case, executor}`, require `runs:eval`, and validate executor entries
 with the catalogue validator. They use exactly that entry without a catalogue lookup or
 fallback; a usage limit waits normally. Pi is accepted only for tickets; other roles refuse it
-at create. Marked slice/cut/review runs use the same whole-run path as real work, and marked
+at create. Marked slice/cut/review/inspect runs use the same whole-run path as real work, and marked
 tickets the same ticket path. Each request names its own executor; clients compose the slice
 or cut/ticket chain and its later review. Eval writers deliver only to `eval/` branches;
 unmarked writers cannot deliver there. Both push paths retain the private-content check and
@@ -110,11 +110,11 @@ port. The node's private environment enables that profile for ordinary `homelab.
 starts. It is the only execution path.
 
 Whole-run work uses a separate Procrastinate `runs` queue, with a library repository lock
-and two worker slots across slice, cut and review. Tickets keep their serial `tasks` loop.
-`HOMELAB_RUN_ROLES=slice,cut,review` enables submission and dispatch; the API and service both
-receive the setting, whose Compose default is empty. Only review requires read mode; cut
+and two worker slots across slice, cut, review and inspect. Tickets keep their serial `tasks` loop.
+`HOMELAB_RUN_ROLES=slice,cut,review,inspect` enables submission and dispatch; the API and service both
+receive the setting, whose Compose default is empty. Review and inspect require read mode; cut
 accepts write mode to commit failing tests, as well as read mode. Review tries Claude first
-(sonnet at every level), then Codex gpt-6.1-sol high.
+(sonnet at every level), then Codex gpt-6.1-sol high. Inspect has the same executor order.
 The node enables both this setting and the Compose profile; the lifetime lock and
 shared-directory prerequisites remain part of recovery.
 
@@ -122,7 +122,11 @@ The launcher creates `run-<uuid>` work/run folders as uid 21000. No mirror is re
 each copy clones the existing branch or the remote default tip for a new branch, without
 hardlinks/templates/hooks. A repository-scoped App header reaches only the clone container's
 environment, without logins; offline checkout/configuration writes happen in a data container.
-`cli-run` alone mounts the harness logins. Its optional `read_only` flag protects all of `/work`
+Slice, cut and review use `cli-run`; inspect uses `cli-inspect`. Both mount the harness
+logins. Inspect adds the browser MCP server to Codex or Claude; other roles get no MCP option.
+The profiles and network exception are specified in the
+[launcher contract](operations.md#install-the-fixed-fence-launcher). The optional `read_only`
+flag protects all of `/work`
 while keeping `/run/factory` writable. Read turns return only their final message.
 Optional CLI stdin carries contract-bounded goals/assets in a regular-file descriptor,
 snapshotted and rendered into an anonymous memory file by the launcher. Prompt content never
@@ -400,19 +404,19 @@ Run and attempt executor/hash fields reflect the worker that ran, including fall
 After merge, **Restart the platform on the merged commit**. The client verifies one eval slice
 and one sealed check on a public repository; this implementation does not run those node steps.
 
-**Whole-slice, cut and review path.** The node's private environment sets
-`HOMELAB_RUN_ROLES=slice,cut,review`, passed independently to the API and `runs`. Review
-requires `mode: read`; slice and cut support either mode. A write cut can commit the ticket
+**Whole-slice, cut, review and inspect path.** The node's private environment sets
+`HOMELAB_RUN_ROLES=slice,cut,review,inspect`, passed independently to the API and `runs`.
+Review and inspect require `mode: read`; slice and cut support either mode. A write cut can commit the ticket
 flow’s failing tests. Explicit `limits` remain unsupported.
 
 These roles use Procrastinate's separate `runs` queue, two CLI worker slots and repository
-locks, across all three roles. Tickets retain their independent one-at-a-time loop. Ordered
+locks, across all four roles. Tickets retain their independent one-at-a-time loop. Ordered
 dependencies and cancellation remain application-owned. Real executor choice comes from the
 role/level list in `config/executors.yaml`; eval marks supply an exact executor with no fallback.
 
 | Role | Light | Standard | Strong |
 |---|---|---|---|
-| `review` | Claude sonnet, then Codex gpt-6.1-sol high | Claude sonnet, then Codex gpt-6.1-sol high | Claude sonnet, then Codex gpt-6.1-sol high |
+| `review`, `inspect` | Claude sonnet, then Codex gpt-6.1-sol high | Claude sonnet, then Codex gpt-6.1-sol high | Claude sonnet, then Codex gpt-6.1-sol high |
 
 Claude uses its default effort. Codex's launcher `usage` reading
 permits five-hour usage below 99%. Claude permits below 90% from a reading less than an hour
@@ -429,11 +433,12 @@ Its one-repository App token is an environment-only Git authorization header, sc
 GitHub HTTPS with redirects disabled. Neither URL, argv nor copy configuration stores it;
 the clone has no harness logins. Offline data containers set the branch, fixed committer and
 final-message schema. The harness gets its configured executor and the work policy/assets.
-`cli-run` alone has the logins. `read_only: true` makes the complete `/work` bind read-only;
+The role selects `cli-run` or `cli-inspect` as described above; both have the logins.
+`read_only: true` makes the complete `/work` bind read-only;
 the run folder `/run/factory` stays writable for final-message output. Absent or false retains
 today's writable copy. Read turns never bundle or push.
 
-Whole-run prompts use `cli-run`'s optional `stdin: true`, with a third readable regular-file
+Whole-run prompts use the CLI profiles' optional `stdin: true`, with a third readable regular-file
 descriptor containing JSON `{goal, assets, work?}`. The launcher snapshots and validates it:
 at most 200,000 goal characters, 32 assets totalling at most 200,000 UTF-8 JSON bytes, and
 4 MiB for the complete envelope. NULs, malformed JSON and excess limits are refused before
@@ -669,11 +674,11 @@ cd /srv/homelab/homelab-v2
 ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?(COMPOSE_PROFILES|HOMELAB_RUN_ROLES)=' .env
 test ! -e .env.before-runs-switch
 cp -p .env .env.before-runs-switch
-printf '\nCOMPOSE_PROFILES=runs\nHOMELAB_RUN_ROLES=slice,cut,review\n' >> .env
+printf '\nCOMPOSE_PROFILES=runs\nHOMELAB_RUN_ROLES=slice,cut,review,inspect\n' >> .env
 systemctl restart homelab.service
 docker compose up -d --wait --wait-timeout 120 runs
 test "$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' "$(docker compose ps -q runs)")" = 'running healthy'
-docker compose exec -T api python -c 'from homelab.tasks.runs import enabled_roles; assert set(enabled_roles()) == {"slice", "cut", "review"}; print("API roles: slice, cut, review")'
+docker compose exec -T api python -c 'from homelab.tasks.runs import enabled_roles; assert set(enabled_roles()) == {"slice", "cut", "review", "inspect"}; print("API roles: slice, cut, review, inspect")'
 ```
 
 Then have Factory deliver one whole-slice slice and one ticket slice through the platform, and
@@ -718,8 +723,8 @@ private run records and existing API exports. There is no second execution path 
 Use the [run API](run-api.md), with `runs:write`, `runs:eval` and the key's repository policy.
 The mark is `eval: {set, case, executor}`: one validated Codex, Claude or `pi/<name>` entry.
 There is no table lookup or fallback; usage limits wait for the selected executor. Pi is only
-available on `ticket`. Slice, cut and review use their enabled whole-run paths; tickets use
-the serial task path. Review remains read-only. The client composes the whole-slice or
+available on `ticket`. Slice, cut, review and inspect use their enabled whole-run paths; tickets use
+the serial task path. Review and inspect remain read-only. The client composes the whole-slice or
 cut/ticket attempt and review. Write results are read from the delivered `eval/` branch and
 recorded commits, with the same private-content scan as real work. Unmarked writes cannot
 push to `eval/` branches.
@@ -739,9 +744,9 @@ files are removed after completion; result metadata stays in the existing run re
 `POST /v1/tasks/eval` and `GET /v1/tasks/eval/{id}` are removed (404), as are `eval_kept`,
 `diff_base64` and active eval export handling. Old exports and their mount remain installed,
 unused.
-No migration or host installation is needed. After review and merge, **Restart the platform
-on the merged commit**, then the client completes one eval slice and one check on a public
-repository. See [deployment steps](run-api.md#node-steps-after-merge-and-owner-approval).
+After review and merge, follow the current
+[deployment steps](run-api.md#node-steps-after-merge-and-owner-approval). The client completes
+one eval slice and one check on a public repository to validate grading.
 
 Pi eval configurations may still name `eval/<provider>/<model>` through the single `eval/*`
 gateway route. Only marked Pi runs can issue a live exact-purpose task token; client keys,
@@ -811,4 +816,7 @@ configuration hash and source commit.
 
 The Playwright MCP browser service is pinned to version 0.0.86 by image digest in
 [Compose](../compose.yaml). It runs only on the internal `homelab-browse` network, with no
-published port or route out. Nothing uses it yet.
+published port or route out. Inspect turns reach its MCP endpoint through `cli-inspect`;
+the Factory manifest also starts `ui-readonly`, the Workshop UI copy that refuses writes,
+on this network. Factory keeps inspection reports in its own records, outside PRs; its
+automatic submission after install is a separate client change.
