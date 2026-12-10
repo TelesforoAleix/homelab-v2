@@ -110,7 +110,7 @@ def prepare(record, folder, *, cancelled=lambda: False):
     return work_id
 
 
-def command(executor, prompt, session=None, *, stdin=False, ticket=False):
+def command(executor, prompt, session=None, *, stdin=False, ticket=False, inspect=False):
     if executor.harness == "codex":
         result = [
             "codex",
@@ -121,9 +121,18 @@ def command(executor, prompt, session=None, *, stdin=False, ticket=False):
             "-c",
             f'model_reasoning_effort="{executor.effort}"',
         ]
+        if inspect:
+            result += ["-c", 'mcp_servers.browser.url="http://browser:8931/mcp"']
         result += ["--skip-git-repo-check"] if ticket else ["--output-schema", SCHEMA_PATH]
         return [*result, "-o", "/run/factory/last.json", "--json", "--", "-" if stdin else prompt]
     result = ["claude", "-p", "--model", executor.model]
+    if inspect:
+        result += [
+            "--mcp-config",
+            json.dumps(
+                {"mcpServers": {"browser": {"type": "http", "url": "http://browser:8931/mcp"}}}
+            ),
+        ]
     if executor.effort:
         result += ["--effort", executor.effort]
     if session:
@@ -273,18 +282,19 @@ def deliver(record, folder, *, cancelled=lambda: False):
 
 def execute_turn(record, prompt, folder, turn_id, *, cancelled=lambda: False):
     selected = Executor(**record["executor"])
+    inspect = record["request"].get("role") == "inspect"
     out, err = folder / "turn.out", folder / "turn.err"
     started = time.monotonic()
     request = {
         "op": "run",
-        "profile": "cli-run",
+        "profile": "cli-inspect" if inspect else "cli-run",
         "run_id": turn_id,
         "folders": {"work": record["work_id"], "run": record["work_id"]},
         "tool": selected.harness,
         "exports": [],
         "stdin": True,
         "read_only": record["request"]["mode"] == "read",
-        "command": command(selected, prompt, record.get("session_id"), stdin=True),
+        "command": command(selected, prompt, record.get("session_id"), stdin=True, inspect=inspect),
     }
     payload = {"goal": prompt, "assets": []}
     if not record.get("session_id"):

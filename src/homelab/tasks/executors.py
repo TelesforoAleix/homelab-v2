@@ -14,7 +14,7 @@ from homelab.tasks.submit import Strict
 
 ROOT = Path(__file__).resolve().parents[3]
 TABLE = ROOT / "config" / "executors.yaml"
-ROLES = {"slice", "ticket", "cut", "review"}
+ROLES = {"slice", "ticket", "cut", "review", "inspect"}
 LEVELS = {"light", "standard", "strong"}
 Configuration = Annotated[str, StringConstraints(pattern=r"^pi/[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
 

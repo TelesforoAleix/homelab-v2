@@ -10,5 +10,17 @@
     "reason": "contract optional in run-api requests (expand step)",
     "revision": "19e859f85e142cd501de5dae8d22993aa7df7064f46224e6a09e14ff4513f118",
     "slice": "homelab-v2/LAB-F55d"
+  },
+  {
+    "base": "924e201ecaf7998b2cb5ad267b609a34110d19c7ee9a98b228ee6f3460d338fd",
+    "findings": [
+      {
+        "direction": "revision -> base",
+        "id": "request-property-enum-value-removed"
+      }
+    ],
+    "reason": "run role inspect added (expand)",
+    "revision": "2dde2e14530e910a0c9f6803c7c44f5777b6caf411b68a6bd744f5c12d3dcba8",
+    "slice": "homelab-v2/LAB-F60b"
   }
 ]

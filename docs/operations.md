@@ -903,7 +903,7 @@ SSH accounts work through Tailscale.
 With the stack running, restore the execution path in this order. Each part's document holds
 the commands, diffs, probes and rollback.
 
-1. Install the CLI fence and the fixed launcher with its `task` profile, following
+1. Install the CLI fence and the fixed launcher with its `task` and `cli-inspect` profiles, following
    [Install the CLI fence](#install-the-cli-fence), including approval of its current image, and the sections after it. Task and CLI create/remove operations require root-owned
    work/run roots: group or other write is accepted only with the sticky bit (including
    Factory's existing 1733 roots); other writable or non-root-owned roots are refused. Run `sudo python3 tests/launcher_task_probe.py` (14 checks),
@@ -912,12 +912,14 @@ the commands, diffs, probes and rollback.
    secret copies using [Runs service](runs.md#runs-service), then enable it with
    [Enable runs and its roles](runs.md#enable-runs-and-its-roles). Restart every
    launcher socket client after the launcher socket. The node starts `runs` with the platform
-   and enables `HOMELAB_RUN_ROLES=slice,cut,review`; `runs` is the only execution path.
+   and enables `HOMELAB_RUN_ROLES=slice,cut,review,inspect`; `runs` is the only execution path.
 3. Provision the run API's root-owned digest file with each key's repository policy using
    [Key file and repository policy](run-api.md#key-file-and-repository-policy). Preserve
    Factory's existing bearer key; the API alone receives the read-only key-file mount.
 4. Install the application deployer and its manifests using
-   [deployer.md](deployer.md#install-host-files). Services are recreated on every switch.
+   [deployer.md](deployer.md#install-host-files), including the Factory manifest that starts
+   `ui-readonly`. Complete the inspect MCP/proxy checks in the
+   [launcher installation](#install-the-fixed-fence-launcher). Services are recreated on every switch.
    If an application install reports a
    differing host copy, copy the reviewed file to the reported host path using that
    application’s host installation procedure, then retry the install.
@@ -979,7 +981,30 @@ owner's review before merge. The permanent caller list is:
 | 0 | Root | `cli-run`, `chat`, `bundle`, `usage`, `task` |
 | 21010 | Factory runner | `cli-run`, `bundle`, `usage` |
 | 21011 | Factory chat service | `chat`, `cli-run`, `bundle` |
-| 21020 | Execution service (`homelab-runs`) | `task`, `cli-run`, `bundle`, `usage` |
+| 21020 | Execution service (`homelab-runs`) | `task`, `cli-run`, `bundle`, `usage`, `cli-inspect` |
+
+`cli-inspect` uses the same mounts, limits, stdin and read-only options as `cli-run`.
+It joins `homelab-fence` and `homelab-browse` in the existing `docker run` call using two
+`--network` flags. Only `NO_PROXY` and `no_proxy` change, to `browser`, so the MCP endpoint
+`http://browser:8931/mcp` bypasses the fence proxy; all other HTTP(S) traffic retains the proxy.
+No other profile gains a network or proxy exception. Only uid 21020 may use this profile,
+including for status/stop; root keeps its existing profile list.
+
+For this update, after green CI, merge and owner review, stop Factory's runner before changing
+its execution dependencies. Preserve the installed launcher, profiles, callers and Factory
+manifest in a root-only backup; show their installed-file diffs and compile the launcher
+before copying. Install the launcher and its metadata by the commands below, and the Factory
+manifest by [the deployer runbook](deployer.md#install-host-files). Add `inspect` to the
+node's existing `HOMELAB_RUN_ROLES` and restart the stack using
+[Deploy the platform](#deploy-the-platform); the schema is reapplied at startup. Recreate
+`browser` with `sudo docker compose up -d --force-recreate browser`, then reinstall Factory
+so that `ui-readonly` starts. Restart socket clients after any socket restart.
+
+From a uid-21020 `cli-inspect` container, require an MCP `initialize` response at
+`http://browser:8931/mcp` and require that `https://example.com` still returns the proxy's 403.
+Resume Factory's runner after these checks. On rollback stop inspect submissions, restore the
+backed-up host files with their original modes after visible diffs, and restore the preceding
+stack and Factory release by their runbooks. Preserve private run records and all volumes.
 
 The chat service uses `bundle` to export a planning chat's commits after a turn.
 Login remains an owner-terminal operation.
@@ -1058,6 +1083,7 @@ profile, mount or network.
 |---|---|
 | `own`, `remove` | `role` (`work` or `run`), `folder_id` |
 | `run`, profile `cli-run` | `profile`, `run_id`, `folders` (`work` and `run` ids), `tool` (`claude` or `codex`), `command` (argv), `exports` (list of repository export ids, possibly empty); optional boolean `read_only` and `stdin`, both default false |
+| `run`, profile `cli-inspect` | The `cli-run` fields and defaults; uid 21020 only |
 | `run`, profile `chat` | The `cli-run` fields plus positive integer `turn` (at most 2^63-1) |
 | `run`, profile `bundle` | `profile`, `run_id`, `folders` (`work` and `run` ids), `branch`; optional boolean `stream` (default false) |
 | `run`, profile `usage` | `profile`, `run_id` |
@@ -1086,7 +1112,7 @@ JSONL files newest first and prints only the last `rate_limits` object with a pr
 secondary window from the first matching file, or `null`. It never runs host-side code from
 the login or work tree.
 
-`cli-run`, `bundle` and `usage` containers use `homelab-fence-run-<run_id>`; chat retains
+`cli-run`, `cli-inspect`, `bundle` and `usage` containers use `homelab-fence-run-<run_id>`; chat retains
 `factory-session-turn-<turn>`, a 1200-second timeout and forced removal (124 on timeout,
 125 on cleanup failure). Other Docker arguments for existing profiles equal the CLI fence's
 builders, apart from the stipulated name and immutable image id. `status` returns only
@@ -1098,7 +1124,7 @@ with no command or content;
 after reboot runs are unknown. `task-recover` reads every record but asks Docker only about
 those whose exit code is still null; a finished run's container is gone or ends with `--rm`.
 No record is removed. Reusing a chat turn name never lets an older run id
-inspect or stop the newer container. Root may inspect/stop any recorded run; other authorized
+inspect or stop the newer container. Root may inspect/stop recorded runs in its allowed profiles; other authorized
 callers may only inspect/stop their own runs and allowed profiles. Refusals return
 `{"ok":false,"error":"<fixed reason>"}`; no exception text is exposed. The journal carries
 only uid, operation, profile, safe identifiers, exit codes and fixed reasons.
@@ -1115,7 +1141,7 @@ rollback is needed.
 The `task` profile fixes the container arguments, including entry commands, for these shapes.
 The `runs` service calls it for every ticket attempt and is its only caller; `runs` sends no
 `review` shape. The execution service's uid is 21020, with
-Factory's `cli-run`, `bundle` and `usage` permissions as well as `task`.
+Factory's `cli-run`, `bundle` and `usage` permissions as well as `task` and `cli-inspect`.
 
 | Shape | Network | Work mounts | Fixed entry | Required `env` names |
 |---|---|---|---|---|

@@ -854,3 +854,55 @@ def test_launcher_unavailable_usage_probe_waits_whole_run(tmp_path, monkeypatch,
         query, params = deferred[0]
         assert "status = 'waiting'" in query and "status_reason = 'usage_limit'" in query
         assert params == (datetime.fromtimestamp(now + 3600, UTC), saved["id"])
+
+
+@pytest.mark.parametrize("harness", ["codex", "claude"])
+@pytest.mark.parametrize("role", ["inspect", "slice", "cut", "review", "ticket"])
+@pytest.mark.parametrize("session", [None, "existing"])
+def test_only_inspect_turn_gets_browser_profile_and_mcp(
+    tmp_path, monkeypatch, harness, role, session
+):
+    calls = []
+
+    def capture(request, out, err, seconds, **kwargs):
+        calls.append(request)
+        final = {"kind": "handover", "body": "Observed the UI"}
+        events = (
+            [
+                {"type": "thread.started", "thread_id": "existing"},
+                {
+                    "type": "item.completed",
+                    "item": {"type": "agent_message", "text": json.dumps(final)},
+                },
+            ]
+            if harness == "codex"
+            else [{"type": "result", "session_id": "existing", "structured_output": final}]
+        )
+        out.write_text("\n".join(map(json.dumps, events)))
+        err.write_text("")
+        return 0, "exited"
+
+    monkeypatch.setattr(slices.launcher, "capture", capture)
+    monkeypatch.setattr(slices, "deliver", lambda *a, **kw: pytest.fail("read run pushed"))
+    record = {
+        "request": {"mode": "read", "role": role, "branch": None},
+        "executor": executor(harness).selection(),
+        "work_id": "run-" + "a" * 32,
+        "session_id": session,
+    }
+    result, saved_session, commits, _ = slices.execute_turn(record, "Walk UI", tmp_path, "turn")
+    assert result["status"] == "done" and saved_session == "existing" and commits == []
+    request = calls[0]
+    assert request["profile"] == ("cli-inspect" if role == "inspect" else "cli-run")
+    assert request["read_only"] is True
+    command = request["command"]
+    if role == "inspect":
+        if harness == "codex":
+            option = 'mcp_servers.browser.url="http://browser:8931/mcp"'
+            assert command[command.index(option) - 1] == "-c"
+        else:
+            assert json.loads(command[command.index("--mcp-config") + 1]) == {
+                "mcpServers": {"browser": {"type": "http", "url": "http://browser:8931/mcp"}}
+            }
+    else:
+        assert not any("mcp" in arg or "browser" in arg for arg in command)

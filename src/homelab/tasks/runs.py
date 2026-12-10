@@ -14,7 +14,7 @@ from homelab.tasks.executors import Executor
 from homelab.tasks.store import RunError
 
 ACTIVE = {"queued", "running", "question", "waiting"}
-HARNESS_ROLES = {"slice", "cut", "review"}
+HARNESS_ROLES = {"slice", "cut", "review", "inspect"}
 HARNESS_QUEUE = "runs"
 
 
@@ -110,7 +110,7 @@ def create(
             and executor.configuration
         ):
             raise RunError(409, "role_not_available")
-        if body.role == "review" and body.mode != "read":
+        if body.role in {"review", "inspect"} and body.mode != "read":
             raise RunError(422, "invalid_request")
         predecessors = []
         dependencies = []

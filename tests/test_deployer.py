@@ -1149,7 +1149,7 @@ def test_shipped_files_load_with_deployer_validation(monkeypatch):
     assert automatic == {"factory"}
     manifest = d.manifest("factory")
     assert manifest["repository"] == "TelesforoAleix/factory"
-    assert manifest["services"] == ["ui", "intake", "sessions", "runner"]
+    assert manifest["services"] == ["ui", "ui-readonly", "intake", "sessions", "runner"]
     assert manifest["migration"] == ["cplane", "migrate"]
     assert manifest["health"] == [
         "python",

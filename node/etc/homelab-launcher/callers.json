@@ -8,5 +8,5 @@
   ],
   "21010": ["cli-run", "bundle", "usage"],
   "21011": ["chat", "cli-run", "bundle"],
-  "21020": ["task", "cli-run", "bundle", "usage"]
+  "21020": ["task", "cli-run", "bundle", "usage", "cli-inspect"]
 }

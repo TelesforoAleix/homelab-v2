@@ -98,8 +98,9 @@ in addition to the manifest's paths. This includes the helpers and data, host sc
 units, proxy allow lists, fence probe, GitHub workflows and CODEOWNERS. Guard changes list
 paths in the reply. The test-app manifest also protects `.dockerignore` and `config/`.
 
-Factory's `factory.json` targets `TelesforoAleix/factory`, with services `ui`, `intake`,
-`sessions`, `runner` in that order, sharing one image. Health runs Python's urllib against
+Factory's `factory.json` targets `TelesforoAleix/factory`, with services `ui`, `ui-readonly`, `intake`,
+`sessions`, `runner` in that order, sharing one image. `ui-readonly` is the Workshop copy
+that refuses writes and joins `homelab-browse` for inspection. Health runs Python's urllib against
 `http://127.0.0.1:8300/` inside `ui`; the expand-only migration is `cplane migrate`.
 Its installed files are `/opt/homelab-deployer/factory/compose.yaml` and
 `/opt/homelab-deployer/factory/Dockerfile`, supplied by Factory's separate host installation.
@@ -144,8 +145,10 @@ Neither membership in the socket group nor access to the socket grants permissio
 
 The launcher callers file permits uid 0 its existing profiles, `factory-runner` (21010)
 `cli-run`, `bundle` and `usage`, and `factory-sessions` (21011) `chat` and `cli-run`.
-They use the existing work/run roots and folder/run operations. Launcher code, profiles and
-socket modes are unchanged; containers join `homelab-launch` and `homelab-deploy` as needed.
+They use the existing work/run roots and folder/run operations. The execution service's
+separate `cli-inspect` permission is documented in the
+[launcher runbook](operations.md#install-the-fixed-fence-launcher). Containers join
+`homelab-launch` and `homelab-deploy` as needed.
 
 ## Install host files
 
@@ -183,6 +186,12 @@ sudo systemctl enable --now homelab-deployer.socket
 sudo systemctl restart homelab-launcher.service
 sudo systemctl restart homelab-deployer.service
 ```
+
+For a Factory manifest-only update, preserve the installed `factory.json` in the root-only
+backup, show `sudo diff -u /etc/homelab-deployer/factory.json node/etc/homelab-deployer/factory.json`,
+then install it as root:root 0644. The helper validates the manifest on each request; no helper
+or unit restart is needed. Reinstall Factory to start the full listed service set, including
+`ui-readonly`. Coordinate this with the [inspect installation](operations.md#install-the-fixed-fence-launcher).
 
 For a helper-only update, show the helper diff and preserve the installed helper in the
 root-only backup as above. Stop `homelab-deployer.socket`, then stop

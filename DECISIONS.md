@@ -1264,3 +1264,12 @@ merge and owner review; no node credentials or retention rules are managed from 
 multipart uploads against R2, so the node uses the official v1.76.0 release, pinned and
 held. `RestrictSUIDSGID` is off for the copy unit only because it makes tar stat fail
 with ENOSYS.
+
+**2026-12-10 — Inspect runs reach the read-only Workshop through the browser.** The new
+read-only `inspect` role uses `cli-inspect`, restricted to the runs service's uid 21020.
+It retains the CLI fence and joins the internal browser network in the same Docker run;
+only `browser` bypasses the proxy, so other traffic still meets the existing allowlist.
+Other roles keep `cli-run` without browser MCP configuration. Factory's manifest starts
+`ui-readonly` for the browser to walk. The inspection report describes the installed UI and
+belongs in Factory's private run records, outside PRs: observations can contain private UI
+content and concern an installed release, rather than a source change to review.

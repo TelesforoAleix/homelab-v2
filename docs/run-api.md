@@ -1,7 +1,8 @@
 # Run API and node provisioning
 
 The loopback API at `127.0.0.1:8000` accepts version-one run requests. Postgres owns run records
-beside the existing tasks; Procrastinate owns their queue. The launcher and gateway are unchanged.
+beside the existing tasks; Procrastinate owns their queue. Read this before changing run requests,
+responses or client submission code.
 
 ## Requests and observations
 
@@ -96,7 +97,13 @@ breaking change in either direction that `contracts/run-api/breaks.json` does no
 
 ## Executors and current capability
 
-`config/executors.yaml` maps each of `ticket`, `slice`, `cut` and `review` to `light`, `standard`
+Run roles are `slice`, `ticket`, `cut`, `review`, `check` and `inspect`.
+`inspect` is a read-only walk of the installed Workshop UI through the browser MCP tools.
+Like `review`, it requires `mode: read` (write returns `422 invalid_request`); submit it
+without a branch. It pushes nothing and returns its report in `final_message` for Factory
+to keep in its records, outside PRs. Factory automation that submits it is a separate client change.
+
+`config/executors.yaml` maps each of `ticket`, `slice`, `cut`, `review` and `inspect` to `light`, `standard`
 and `strong`, each an ordered, nonempty list. An entry is either `{configuration: pi/base}` or
 `{harness: codex|claude, model: ..., effort: ...}`; Codex requires effort. Unknown fields,
 missing rows, mixed kinds and unavailable Pi folders fail API startup. The first entry is
@@ -118,7 +125,7 @@ A normal `ticket` write becomes one task on the serial task queue. The runner us
 | strong | Codex gpt-6.1-sol, high | Claude opus |
 
 Slice uses the same order as tickets. Cuts use Claude opus first and Codex gpt-6.1-sol,
-high second at every level; reviews use Claude sonnet first at every level, with Codex gpt-6.1-sol, high second at every level.
+high second at every level; reviews and inspections use Claude sonnet first at every level, with Codex gpt-6.1-sol, high second at every level.
 
 Fallback uses the same subscription windows, unknown-reading policy and Claude probe cache
 as slices. With none usable the run waits `usage_limit`, with `resume_at` set to the earliest
@@ -132,7 +139,7 @@ including the default-branch lookup and fresh clone, use repository-scoped insta
 as authorization headers, never credentials in URLs or logs. `main` and the remote default
 branch remain refused.
 A `configuration:` entry remains valid and uses its Pi worker without a review.
-`slice`, `cut` and `review` without an eval mark return `409 role_not_available` unless enabled
+`slice`, `cut`, `review` and `inspect` without an eval mark return `409 role_not_available` unless enabled
 as described below.
 An `eval` mark requires `runs:eval` in addition to the normal write/read scopes:
 
@@ -149,8 +156,8 @@ entry, with no catalogue lookup or fallback. Usage limits wait `usage_limit` wit
 scheduled retry. A Pi entry is accepted only for `ticket`; other roles return
 `409 role_not_available` before storage.
 
-Eval `slice`, `cut` and `review` use their normal whole-run path and require the role to be
-enabled; eval `ticket` uses the normal ticket path. Review remains read-only. The client
+Eval `slice`, `cut`, `review` and `inspect` use their normal whole-run path and require the role to be
+enabled; eval `ticket` uses the normal ticket path. Review and inspect remain read-only. The client
 composes an attempt as a slice followed by review, or a cut followed by ordered tickets on
 one branch and then review, with each request naming its own executor. Copy preparation,
 prompts, checks, commit and delivery follow the same paths as real work.
@@ -250,12 +257,8 @@ left intact; the API and active runner no longer use those exports.
 
 ## Node steps after merge and owner approval
 
-**Restart the platform on the merged commit.** In `/srv/homelab/homelab-v2`, pull by hand with
-`git pull --ff-only`, then `sudo systemctl restart homelab.service` to build the images.
-No host-file, configuration, credential or schema change is needed. The old export mount
-remains installed, unused. The client, after merge, completes one eval slice run and
-one check run on a public repository; confirm delivered commits and the check exit/tail.
-Do not log authorization headers, goals, tokens or file contents. CI and owner review precede
-merge because the run contract and push rules changed. For rollback, restore the preceding
-checkout and restart the platform; preserve stored records and do not submit the new check
-or executor-mark requests to the older API.
+After green CI, merge and owner review, the orchestrator follows the
+[inspect installation steps](operations.md#install-the-fixed-fence-launcher), including the
+launcher and Factory manifest installation, role enablement, browser recreation and MCP/proxy
+checks. Restarting the stack alone does not install host files. Preserve run records on rollback;
+disable inspect submissions before restoring the preceding launcher, metadata and stack.

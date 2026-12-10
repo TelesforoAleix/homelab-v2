@@ -13,7 +13,7 @@ from homelab.tasks.executors import configuration_hash, load_executors
 
 def test_initial_executor_table():
     table = load_executors()
-    assert set(table) == {"ticket", "slice", "cut", "review"}
+    assert set(table) == {"ticket", "slice", "cut", "review", "inspect"}
     for role in table.values():
         assert set(role) == {"light", "standard", "strong"}
     assert table["ticket"] == table["slice"]
@@ -35,6 +35,7 @@ def test_initial_executor_table():
         },
     }
     expected["slice"] = expected["ticket"]
+    expected["inspect"] = expected["review"]
     for role, levels in expected.items():
         for level, entries in levels.items():
             actual = [(entry.harness, entry.model, entry.effort) for entry in table[role][level]]
