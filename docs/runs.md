@@ -814,6 +814,10 @@ configuration hash and source commit.
 
 ## The browser service
 
+Chromium needs a writable home under the read-only root, so `HOME` is `/tmp`. An inspect run
+reads the page with `browser_snapshot`; files named by `browser_navigate` stay in the browser
+container.
+
 The Playwright MCP browser service is pinned to version 0.0.86 by image digest in
 [Compose](../compose.yaml). It runs only on the internal `homelab-browse` network, with no
 published port or route out. Inspect turns reach its MCP endpoint through `cli-inspect`;

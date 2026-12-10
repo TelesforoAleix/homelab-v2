@@ -246,8 +246,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      297,
-      303
+      298,
+      304
      ]
     },
     {
@@ -2245,8 +2245,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      279,
-      283
+      280,
+      284
      ]
     },
     {
@@ -2857,8 +2857,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      293,
-      293
+      294,
+      294
      ]
     }
    ]
@@ -3673,8 +3673,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      285,
-      323
+      286,
+      324
      ]
     }
    ]
@@ -4080,8 +4080,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      279,
-      283
+      280,
+      284
      ]
     },
     {
@@ -5921,8 +5921,8 @@
    "id": "ops-browser-stack",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1894,
-    1896
+    1897,
+    1899
    ],
    "text": "The browser is installed with the stack and removed on rollback through Compose orphan removal.",
    "sources": [
@@ -5930,7 +5930,7 @@
      "path": "compose.yaml",
      "lines": [
       268,
-      277
+      278
      ]
     },
     {
@@ -6391,8 +6391,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      292,
-      296
+      293,
+      297
      ]
     }
    ],
@@ -7054,8 +7054,8 @@
     {
      "path": "compose.yaml",
      "lines": [
-      304,
-      310
+      305,
+      311
      ]
     },
     {
