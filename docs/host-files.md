@@ -48,6 +48,11 @@ for the role enablement and browser checks. The Factory manifest installation is
 [the deployer runbook](deployer.md#install-host-files). These use the existing 0755 script and
 0644 metadata modes; no credential changes are needed.
 
+Factory host-command changes also need the application's explicit host installation before
+deploying the matching release: the deployer compares the manifest's `host_files` entries.
+Follow the [deployer runbook](deployer.md#install-host-files) for helper-before-manifest
+ordering and the success/refusal checks.
+
 The restore rehearsal helper `node/usr/local/sbin/homelab-restore-rehearsal` installs as
 `/usr/local/sbin/homelab-restore-rehearsal`, `root:root` `0755`, without a unit or restart.
 Its install, cleanup and rollback steps are in

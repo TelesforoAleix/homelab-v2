@@ -1278,3 +1278,8 @@ content and concern an installed release, rather than a source change to review.
 **2026-12-10 — Whole runs receive skills as files.** Skill assets live in the work copy's
 `.git` directory with excluded relative links for Codex and an added directory for Claude.
 This needs no new launcher mount or fence change.
+
+**2026-12-10 — Compare installed command paths after normalization.** The deployer's optional
+`host_files` mapping rejects repeated destinations after collapsing `.` components, so two
+spellings of the same installed command cannot evade the duplicate check. The optional
+extension retains deployer contract version 1; manifests without it keep their behaviour.

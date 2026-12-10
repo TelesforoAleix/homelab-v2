@@ -1932,8 +1932,8 @@
     {
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
-      714,
-      719
+      737,
+      742
      ]
     },
     {
@@ -3177,7 +3177,7 @@
     111,
     112
    ],
-   "text": "The deployer requires exactly the manifest's seven fields, and automatic lists factory.",
+   "text": "The deployer requires seven manifest fields, allows optional host_files, and automatic lists factory.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-deployer",
@@ -3190,7 +3190,7 @@
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
       180,
-      181
+      183
      ]
     },
     {
@@ -3909,8 +3909,8 @@
     {
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
-      786,
-      791
+      831,
+      836
      ]
     }
    ]
@@ -4601,6 +4601,38 @@
    ]
   },
   {
+   "id": "hf-factory-command-comparison",
+   "doc": "docs/host-files.md",
+   "doc_lines": [
+    51,
+    52
+   ],
+   "text": "The deployer compares Factory's host_files commands against the reviewed source before building.",
+   "sources": [
+    {
+     "path": "node/etc/homelab-deployer/factory.json",
+     "lines": [
+      9,
+      12
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-deployer",
+     "lines": [
+      780,
+      788
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-deployer",
+     "lines": [
+      799,
+      818
+     ]
+    }
+   ]
+  },
+  {
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
@@ -5105,8 +5137,8 @@
     {
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
-      786,
-      815
+      831,
+      860
      ]
     }
    ]
@@ -6050,8 +6082,8 @@
     {
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
-      459,
-      475
+      482,
+      498
      ]
     }
    ]
@@ -6383,7 +6415,7 @@
      "path": "node/etc/homelab-deployer/factory.json",
      "lines": [
       1,
-      9
+      13
      ]
     }
    ],
@@ -7160,15 +7192,15 @@
     {
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
-      786,
-      791
+      831,
+      836
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
-      813,
-      815
+      858,
+      860
      ]
     }
    ]
@@ -7200,8 +7232,8 @@
     {
      "path": "node/usr/local/sbin/homelab-deployer",
      "lines": [
-      648,
-      654
+      671,
+      677
      ]
     }
    ]

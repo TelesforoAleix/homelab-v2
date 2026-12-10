@@ -917,13 +917,13 @@ the commands, diffs, probes and rollback.
 3. Provision the run API's root-owned digest file with each key's repository policy using
    [Key file and repository policy](run-api.md#key-file-and-repository-policy). Preserve
    Factory's existing bearer key; the API alone receives the read-only key-file mount.
-4. Install the application deployer and its manifests using
+4. Install the application deployer first, then its manifests using
    [deployer.md](deployer.md#install-host-files), including the Factory manifest that starts
    `ui-readonly`. Complete the inspect MCP/proxy checks in the
    [launcher installation](#install-the-fixed-fence-launcher). Services are recreated on every switch.
    If an application install reports a
-   differing host copy, copy the reviewed file to the reported host path using that
-   application’s host installation procedure, then retry the install.
+   differing host copy (including Factory's listed commands), copy the reviewed file to the
+   reported host path using that application’s host installation procedure, then retry the install.
 
 ### Install the CLI fence
 

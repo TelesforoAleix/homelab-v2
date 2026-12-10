@@ -61,7 +61,7 @@ in root-private temporary build folders; the credential is outside every build c
 
 ## Manifest
 
-`/etc/homelab-deployer/<application>.json` is root:root 0644, with exactly these fields:
+`/etc/homelab-deployer/<application>.json` is root:root 0644, with these required fields:
 
 ```json
 {
@@ -82,10 +82,23 @@ The health and migration arrays are argv, run inside the first service; an empty
 skips migration and dump. No host shell interprets these arrays. Paths are literal relative
 paths without traversal, options, globs or symlinks. Compose and Dockerfile paths are relative
 to the fixed `/opt/homelab-deployer` root and must end in `compose.yaml` and `Dockerfile`.
-On install, after guard and review checks, the helper compares each installed file with the
-source file of the same name at the repository root, when present. A digest mismatch refuses
-the install before building: the installed copy is the owner’s gate on build changes.
-Rollback does not make this comparison.
+
+The optional `host_files` object maps source paths in the application repository to absolute
+installed paths. It allows at most 32 entries; source paths follow the relative-path rules
+above. Installed paths must lie under `/usr/local/bin` or `/usr/local/sbin`, with no `..` or
+empty component, and cannot repeat (including equivalent paths containing `.`). Omitting the
+key or using an empty object preserves the existing behaviour. Invalid entries are refused
+as `invalid host files`.
+
+On install, after guard and review checks, the helper compares the installed Dockerfile and
+Compose file with the source files of the same names at the repository root, when present,
+and each `host_files` entry with its source path. A listed source must exist, otherwise the
+install refuses with `host file missing in the source: <name>`. Installed commands must be
+regular files, root:root 0755, without symlink components. A digest mismatch, missing or unsafe
+command refuses before building with
+`host copy differs: <name>; copy the reviewed file to <host path>`.
+The installed copy is the owner’s gate on host-file changes. Rollback makes no comparison;
+the deployer never copies host files.
 The helper rejects unknown fields and unsafe types, modes, owners, symlinks and tar members.
 Archive member names also allow `@` for systemd template units; manifest paths retain their
 stricter character rule.
@@ -106,8 +119,9 @@ Its installed files are `/opt/homelab-deployer/factory/compose.yaml` and
 `/opt/homelab-deployer/factory/Dockerfile`, supplied by Factory's separate host installation.
 The manifest guards `.github`, `node`, `compose.yaml`, `Dockerfile`, `.dockerignore`,
 `cplane/install_host.py` and `cplane/installation.py`, in addition to the mandatory guards.
-This manifest can ship before Factory's host files; an install requires those files to exist
-and match the corresponding root files in the reviewed source.
+The manifest also lists Factory's host commands for comparison; their source and installed
+paths are recorded in [factory.json](../node/etc/homelab-deployer/factory.json).
+An install requires these commands to exist and match the reviewed source.
 
 ## Requests
 
@@ -189,16 +203,25 @@ sudo systemctl restart homelab-deployer.service
 
 For a Factory manifest-only update, preserve the installed `factory.json` in the root-only
 backup, show `sudo diff -u /etc/homelab-deployer/factory.json node/etc/homelab-deployer/factory.json`,
-then install it as root:root 0644. The helper validates the manifest on each request; no helper
-or unit restart is needed. Reinstall Factory to start the full listed service set, including
+then install it as root:root 0644. The installed helper must already support every manifest key.
+The helper validates the manifest on each request; no helper or unit restart is needed.
+Reinstall Factory to start the full listed service set, including
 `ui-readonly`. Coordinate this with the [inspect installation](operations.md#install-the-fixed-fence-launcher).
 
-For a helper-only update, show the helper diff and preserve the installed helper in the
+For a helper update, show the helper diff and preserve the installed helper in the
 root-only backup as above. Stop `homelab-deployer.socket`, then stop
 `homelab-deployer.service` before installing the merged helper with mode 0755 and
-root:root ownership. Start `homelab-deployer.socket` afterward; the next request activates
-the updated helper. Confirm that Factory still installs. No manifest, credential or unit
-changes are needed for this update.
+root:root ownership. When adding `host_files`, install the new helper first, then the new
+`factory.json` as root:root 0644, with both units still stopped. Older helpers reject the new
+manifest's unknown key. Start `homelab-deployer.socket` afterward; the next request activates
+the updated helper. No credential or unit changes are needed.
+
+For the `host_files` acceptance check, install Factory's current merged commit and require
+success. Preserve one listed command in the root-only backup, make a changed temporary copy
+and install that copy at the command's installed path as root:root 0755. Request the same
+Factory install and require `host copy differs` naming that command, before any build.
+Restore the backed-up command immediately, even if the check fails, with root:root 0755,
+and verify it matches Factory's reviewed source.
 
 The notifier and units are also covered by the rebuild's wildcard installation; install them
 only once. The deployer directories' modes are in

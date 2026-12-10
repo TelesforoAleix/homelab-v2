@@ -103,7 +103,7 @@ moved, and put incompatible changes under a new version that runs beside the old
 
 ## deployer
 
-- **Version:** 1 (socket request line and manifest fields).
+- **Version:** 1 (socket request line and manifest fields, extended with optional `host_files`).
 - **Provider:** `deployer`. **Users:** Factory's runner (uid 21010, `install` only) and the owner.
 - **Source:** `node/usr/local/sbin/homelab-deployer`, `node/etc/homelab-deployer/callers.json`,
   `node/etc/homelab-deployer/automatic`, `node/etc/homelab-deployer/factory.json`. Manifest and
