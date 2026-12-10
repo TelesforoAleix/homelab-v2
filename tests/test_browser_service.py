@@ -45,4 +45,5 @@ def test_browser_is_isolated_and_hardened():
     assert "/tmp" in browser["tmpfs"]
     assert browser["mem_limit"] == "2g"
     assert browser["restart"] == "unless-stopped"
-    assert "volumes" not in browser and "environment" not in browser
+    assert "volumes" not in browser
+    assert browser["environment"] == {"HOME": "/tmp"}

@@ -273,6 +273,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp"]
+    environment: {HOME: /tmp}
     mem_limit: 2g
     restart: unless-stopped
 

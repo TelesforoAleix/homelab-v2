@@ -1891,6 +1891,9 @@ responses include the SHA-256 version of the route table and omit addresses and 
 
 ## Install or roll back the browser service
 
+After an install, open a page through MCP with `browser_navigate` to check the service, because
+`initialize` answers even when Chromium cannot start.
+
 The browser is installed with the stack using [Deploy the platform](#deploy-the-platform);
 no host file is needed. To remove it, follow [Roll back the platform](#roll-back-the-platform)
 to the preceding commit and restart the stack; Compose removes the orphaned service.
