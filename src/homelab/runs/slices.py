@@ -50,6 +50,29 @@ git('config', '--local', 'user.name', 'Home Lab')
 git('config', '--local', 'user.email', 'home-lab@home-lab.invalid')
 with open('/work/.git/homelab-output-schema.json', 'w') as stream:
     json.dump(spec['schema'], stream)
+assets = json.load(sys.stdin)
+if assets:
+    from pathlib import Path
+    root = Path('/work')
+    skills = root / '.agents' / 'skills'
+    for asset in assets:
+        name = asset['name']
+        for directory in (root / '.agents', skills):
+            if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+                sys.exit('skill checkout collision: ' + name)
+        if os.path.lexists(skills / name):
+            sys.exit('skill checkout collision: ' + name)
+    skills.mkdir(parents=True, exist_ok=True)
+    info = root / '.git' / 'info'
+    info.mkdir(exist_ok=True)
+    with (info / 'exclude').open('a') as exclude:
+        for asset in assets:
+            name = asset['name']
+            destination = root / '.git' / 'homelab-skills' / '.claude' / 'skills' / name
+            destination.mkdir(parents=True)
+            (destination / 'SKILL.md').write_text(asset['text'], encoding='utf-8')
+            (skills / name).symlink_to(os.path.relpath(destination, skills))
+            exclude.write('\\n/.agents/skills/' + name + '\\n')
 """
 
 
@@ -97,6 +120,9 @@ def prepare(record, folder, *, cancelled=lambda: False):
         ],
     }
     with tempfile.TemporaryFile() as source:
+        skills = [a for a in document.get("assets", []) if a.get("type") == "skill"]
+        source.write(json.dumps(skills, ensure_ascii=False).encode())
+        source.seek(0)
         code, stopped = launcher.capture(
             checkout,
             folder / "checkout.out",
@@ -110,7 +136,9 @@ def prepare(record, folder, *, cancelled=lambda: False):
     return work_id
 
 
-def command(executor, prompt, session=None, *, stdin=False, ticket=False, inspect=False):
+def command(
+    executor, prompt, session=None, *, stdin=False, ticket=False, inspect=False, skills=False
+):
     if executor.harness == "codex":
         result = [
             "codex",
@@ -133,6 +161,8 @@ def command(executor, prompt, session=None, *, stdin=False, ticket=False, inspec
                 {"mcpServers": {"browser": {"type": "http", "url": "http://browser:8931/mcp"}}}
             ),
         ]
+    if skills:
+        result += ["--add-dir", "/work/.git/homelab-skills"]
     if executor.effort:
         result += ["--effort", executor.effort]
     if session:
@@ -294,12 +324,20 @@ def execute_turn(record, prompt, folder, turn_id, *, cancelled=lambda: False):
         "exports": [],
         "stdin": True,
         "read_only": record["request"]["mode"] == "read",
-        "command": command(selected, prompt, record.get("session_id"), stdin=True, inspect=inspect),
+        "command": command(
+            selected,
+            prompt,
+            record.get("session_id"),
+            stdin=True,
+            inspect=inspect,
+            skills=any(a.get("type") == "skill" for a in record["request"].get("assets", [])),
+        ),
     }
     payload = {"goal": prompt, "assets": []}
     if not record.get("session_id"):
         payload.update(
-            assets=record["request"].get("assets", []), work=record["request"].get("work")
+            assets=[a for a in record["request"].get("assets", []) if a.get("type") != "skill"],
+            work=record["request"].get("work"),
         )
     with tempfile.TemporaryFile() as source:
         source.write(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())

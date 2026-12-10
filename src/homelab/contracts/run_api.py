@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -154,6 +155,12 @@ class RunRequest(Tolerant):
         encoded = json.dumps([a.model_dump() for a in self.assets], ensure_ascii=False)
         if len(encoded.encode("utf-8")) > 200_000:
             raise ValueError("assets too large")
+        skill_names = [a.name for a in self.assets if a.type == "skill"]
+        if len(set(skill_names)) != len(skill_names) or any(
+            len(name) > 64 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)
+            for name in skill_names
+        ):
+            raise ValueError("invalid skill names")
         for asset in self.assets:
             if hashlib.sha256(asset.text.encode("utf-8")).hexdigest() != asset.sha256:
                 raise RunError(400, "asset_hash_mismatch")

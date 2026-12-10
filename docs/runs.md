@@ -432,7 +432,13 @@ hardlinks, uses the existing branch, or the current remote default tip for a new
 Its one-repository App token is an environment-only Git authorization header, scoped to
 GitHub HTTPS with redirects disabled. Neither URL, argv nor copy configuration stores it;
 the clone has no harness logins. Offline data containers set the branch, fixed committer and
-final-message schema. The harness gets its configured executor and the work policy/assets.
+final-message schema. Skill assets travel to checkout on stdin and are written under
+`.git/homelab-skills/.claude/skills/<name>/SKILL.md`; relative links under
+`.agents/skills/<name>` are excluded in `.git/info/exclude`. Collisions with repository
+paths fail checkout. Claude receives `--add-dir /work/.git/homelab-skills` on every turn
+with skills; Codex discovers the links alongside repository skills. Both harnesses receive
+the same files, including on resumed turns. Other assets enter the prompt.
+The harness gets its configured executor and the work policy/assets.
 The role selects `cli-run` or `cli-inspect` as described above; both have the logins.
 `read_only: true` makes the complete `/work` bind read-only;
 the run folder `/run/factory` stays writable for final-message output. Absent or false retains
