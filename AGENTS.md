@@ -17,6 +17,9 @@ docker build -t homelab:ci .
 swift build --package-path mac/MenuBar -c release
 ```
 
+CI runs the tests with a Postgres service. Locally the database tests skip unless
+`HOMELAB_TEST_DATABASE_URL` names an isolated Postgres database.
+
 CI also runs `shellcheck` on `node/usr/local/sbin/*.sh`, validates the Docker and containerd
 configuration, checks the bot requirements on Python 3.14, smoke-tests the pinned LiteLLM
 image offline, scans for secrets with gitleaks, and builds the fence images.
