@@ -92,3 +92,13 @@ jobs:
             grep -Fx "2.1.318 (Claude Code)" /tmp/claude-version
             grep -Fx "codex-cli 0.162.1" /tmp/codex-version
           '
+      - name: Start the disposable test database under the fence's limits
+        run: |
+          docker run --rm --init --cap-drop ALL --security-opt no-new-privileges --read-only \
+            --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777 --memory 4g --cpus 2 --pids-limit 256 \
+            --network none homelab-fence:1 sh -ec '
+              url=$(test-database)
+              test "$url" = "$(test-database)"
+              /usr/lib/postgresql/17/bin/pg_isready -h /tmp -U postgres
+              ! command -v systemd-analyze
+            '

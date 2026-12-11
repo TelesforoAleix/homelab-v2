@@ -1016,7 +1016,7 @@ sudo diff -uN /usr/local/sbin/homelab-check-fence node/usr/local/sbin/homelab-ch
 # Review the diffs above before continuing; diff exits 1 when files differ.
 sudo install -d -m 0755 -o root -g root /opt/homelab-fence /opt/homelab-fence/cli /opt/homelab-fence/proxy
 sudo install -m 0644 -o root -g root node/opt/homelab-fence/compose.yaml /opt/homelab-fence/
-sudo install -m 0644 -o root -g root node/opt/homelab-fence/cli/Dockerfile /opt/homelab-fence/cli/
+sudo install -m 0644 -o root -g root node/opt/homelab-fence/cli/* /opt/homelab-fence/cli/
 sudo install -m 0644 -o root -g root node/opt/homelab-fence/proxy/* /opt/homelab-fence/proxy/
 sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-fence node/usr/local/sbin/homelab-check-fence /usr/local/sbin/
 sudo docker compose -f /opt/homelab-fence/compose.yaml config --quiet

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Start one empty, disposable Postgres in this container and print its URL.
+# It listens on a Unix socket only, holds no secret, and ends with the container.
+set -eu
+bin=/usr/lib/postgresql/17/bin
+data=/tmp/test-database
+exec 9>/tmp/test-database.lock
+flock 9
+if ! "$bin/pg_ctl" -D "$data" status >/dev/null 2>&1; then
+    rm -rf "$data"
+    "$bin/initdb" -D "$data" -U postgres -A trust --no-sync --no-locale -E UTF8 --wal-segsize=4 >/dev/null
+    # The container has 512 MB of temporary disk, so the write-ahead log stays small.
+    "$bin/pg_ctl" -D "$data" -w -l "$data/server.log" -o "-c listen_addresses= -c unix_socket_directories=/tmp \
+-c fsync=off -c full_page_writes=off -c synchronous_commit=off -c jit=off \
+-c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=32MB -c min_wal_size=8MB -c autovacuum_naptime=5s" start >/dev/null 9>&-
+fi
+echo 'postgresql://postgres@/postgres?host=/tmp'
