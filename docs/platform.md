@@ -43,8 +43,8 @@ Reference for what runs today. For the overview, see the [README](../README.md).
 
 [Coding tickets](runs.md#runs-service) run one at a time on the node through the
 platform's unprivileged `runs` service. `config/executors.yaml` selects the worker at the
-request's level: Codex first at every level, with Claude as the fallback when usage limits
-require it; reviews try Claude first. Both use the
+request's level: Codex first at every level, with Claude as the fallback when the five-hour or
+weekly usage limit requires it; reviews try Claude first. Both use the
 fixed launcher's `cli-run` profile. Tickets retain the task path's fresh clone, pinned paths,
 allowed-file import, check, commit step and repository-scoped GitHub App push. A failed check
 gets one retry from a fresh clone with its output as feedback, then escalates. There is no

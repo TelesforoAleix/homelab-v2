@@ -127,11 +127,7 @@ class Service:
                             logger.warning("usage probe refused reason=%s", error)
                             raise
                         current = None
-                    reset = (
-                        current.reset
-                        if current and current.reset > time.time()
-                        else time.time() + 3600
-                    )
+                    reset = usage.wait_until(selected.harness, current, time.time())
                     result.update(slices.waiting_state(reset))
             except (Exception, launcher.LostLauncher) as error:
                 if isinstance(error, launcher.LostLauncher):

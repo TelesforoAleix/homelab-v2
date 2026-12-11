@@ -1662,8 +1662,8 @@
     {
      "path": "src/homelab/tasks/slices.py",
      "lines": [
-      28,
-      35
+      41,
+      48
      ]
     },
     {
@@ -6964,8 +6964,8 @@
     {
      "path": "src/homelab/tasks/slices.py",
      "lines": [
-      28,
-      35
+      41,
+      48
      ]
     }
    ],

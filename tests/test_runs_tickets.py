@@ -184,6 +184,70 @@ def test_live_usage_limit_falls_back_but_other_failures_escalate(tmp_path, monke
     assert runner.work({"level": "light", "next_attempt": 1}) == ("escalated", "cli_failed", [])
 
 
+def test_ticket_ended_at_the_weekly_limit_takes_the_next_executor(api, ticket_runner, monkeypatch):
+    week = 1_800_000_000 + 54_000
+    codex = [reading(14), usage.Reading(14, 1_800_000_500, 1_800_000_000, 100, week)]
+    claude = [usage.Reading(0, 1_800_000_500, 1_800_000_000, 90, week + 3600), reading(0)]
+    monkeypatch.setattr(slices, "codex_usage", lambda _: codex.pop(0) if codex else None)
+    monkeypatch.setattr(slices, "claude_probe", lambda _: claude.pop(0))
+    seen = []
+
+    def run_ticket(task, copy, executor, feedback, *, number):
+        seen.append(executor.harness)
+        if executor.harness == "codex":
+            return {"ended": "usage_limit"}
+        return {"ended": "committed", "commit": "b" * 40}
+
+    monkeypatch.setattr(runner, "run_ticket", run_ticket)
+    post()
+    runner.run_task(runner.store("claim"))
+    assert seen == ["codex"]
+    resume = datetime.fromtimestamp(week, UTC)
+    assert api.execute("SELECT status, status_reason, resume_at FROM homelab_runs").fetchone() == (
+        "waiting",
+        "usage_limit",
+        resume,
+    )
+    # Tickets hold no repository lock, so their job sleeps until the reset itself.
+    assert api.execute("SELECT status, scheduled_at FROM procrastinate_jobs").fetchone() == (
+        "todo",
+        resume,
+    )
+    api.execute("UPDATE procrastinate_jobs SET scheduled_at = now()")
+    (runner.RUNS / "claude-usage.json").unlink()
+    runner.run_task(runner.store("claim"))
+    assert seen == ["codex", "claude"]
+    assert api.execute("SELECT status, resume_at FROM homelab_runs").fetchone() == ("done", None)
+
+
+@pytest.mark.parametrize("claude_week,end", [(0, "done"), (90, "waiting")])
+def test_weekly_limit_during_a_ticket_attempt_advances_the_list(
+    tmp_path, monkeypatch, claude_week, end
+):
+    now = 1_800_000_000
+    monkeypatch.setattr(runner, "RUNS", tmp_path)
+    monkeypatch.setattr(runner.time, "time", lambda: now)
+    codex = [reading(14), usage.Reading(14, now + 500, now, 100, now + 54_000)]
+    monkeypatch.setattr(slices, "codex_usage", lambda _: codex.pop(0))
+    monkeypatch.setattr(
+        slices,
+        "claude_probe",
+        lambda _: usage.Reading(0, now + 500, now, claude_week, now + 90_000),
+    )
+    seen = []
+
+    def attempt(task, selected, number, feedback):
+        seen.append(selected.harness)
+        return ("usage_limit" if selected.harness == "codex" else "pushed"), None, []
+
+    monkeypatch.setattr(runner, "attempt", attempt)
+    result = runner.work({"level": "light", "next_attempt": 1})
+    if end == "done":
+        assert result == ("done", None, []) and seen == ["codex", "claude"]
+    else:
+        assert result == ("waiting", now + 54_000, []) and seen == ["codex"]
+
+
 def test_runner_passes_named_configuration_and_no_review_argument(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setenv("HOMELAB_TASK_AUTHOR_NAME", "Fixture")

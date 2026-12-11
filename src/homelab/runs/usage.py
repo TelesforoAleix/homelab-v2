@@ -70,23 +70,42 @@ def claude_reading(text, now):
     return result
 
 
+def blocked_until(harness, reading, now):
+    """The latest reset of the windows that have reached the executor's threshold, or None."""
+    threshold = 99 if harness == "codex" else 90
+    windows = [(reading.five, reading.reset), (reading.weekly, reading.weekly_reset)]
+    return max(
+        (
+            reset
+            for used, reset in windows
+            if used is not None and used >= threshold and reset is not None and reset > now
+        ),
+        default=None,
+    )
+
+
+def wait_until(harness, reading, now):
+    """When to try an executor again that cannot run now; an unknown reading waits an hour."""
+    if reading is None:
+        return now + 3600
+    return blocked_until(harness, reading, now) or (
+        reading.reset if reading.reset > now else now + 3600
+    )
+
+
 def choose(executors, read, now):
     resets = []
     for executor in executors:
         if executor.configuration:
             return executor, None
         reading = read(executor.harness)
-        if reading is None:
-            resets.append(now + 3600)
-            continue
-        reset = reading.reset
-        allows = reset <= now or (
-            reading.five < (99 if executor.harness == "codex" else 90)
-            and (executor.harness == "codex" or now - reading.seen < 3600)
-        )
-        if allows:
+        if (
+            reading is not None
+            and (executor.harness == "codex" or reading.reset <= now or now - reading.seen < 3600)
+            and blocked_until(executor.harness, reading, now) is None
+        ):
             return executor, None
-        resets.append(reset if reset > now else now + 3600)
+        resets.append(wait_until(executor.harness, reading, now))
     return None, min(resets) if resets else now + 3600
 
 
