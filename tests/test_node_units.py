@@ -265,7 +265,7 @@ def test_health_check_units_read_docker_and_alert_on_their_own_failure():
     timer = ConfigParser(interpolation=None)
     timer.read(UNITS / "homelab-health.timer")
     assert timer.get("Timer", "OnBootSec") == "5min"
-    assert timer.get("Timer", "OnUnitActiveSec") == "15min"
+    assert timer.get("Timer", "OnUnitActiveSec") == "10min"
     assert timer.get("Timer", "Unit") == "homelab-health.service"
     assert timer.get("Install", "WantedBy") == "timers.target"
 
