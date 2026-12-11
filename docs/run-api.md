@@ -70,9 +70,9 @@ ancestors count as part of the same chain for branch exclusion. An unrelated act
 the branch returns `409 branch_busy`. A predecessor must finish `done`; any other terminal
 outcome cancels queued descendants with `predecessor`, including descendants submitted later.
 
-`POST /v1/runs/{run_id}/cancel` cancels queued work and its queued descendants without removing
-records. Their scheduled queue jobs are cancelled with them. A repeated cancel
-returns the terminal record. The current host protocol cannot interrupt a running writer;
+`POST /v1/runs/{run_id}/cancel` cancels queued work, and any run that waits at a usage
+limit, with its queued descendants and without removing records. Their scheduled queue jobs
+are cancelled with them. A repeated cancel returns the terminal record. The current host protocol cannot interrupt a running writer;
 that request returns `409 not_resumable` and leaves its state honest.
 
 `POST /v1/runs/{run_id}/messages` accepts `{message_id,text}` after authorization and

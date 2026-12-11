@@ -246,9 +246,10 @@ def cancel(connection, application: str, run_id: UUID):
                    finished_at = clock_timestamp(), resumable = false
                WHERE id IN (SELECT id FROM descendants)
                  AND (status = 'queued' OR
-                      (id = %s AND (resumable OR %s) AND status <> 'running'))
+                      (id = %s AND (resumable OR %s) AND status <> 'running') OR
+                      (id = %s AND status = 'waiting' AND status_reason = 'usage_limit'))
                RETURNING task_id""",
-            (run_id, run_id, run_id, fresh_resume),
+            (run_id, run_id, run_id, fresh_resume, run_id),
         ).fetchall()
         # A scheduled job would hold its repository's lock until its time comes. A ticket job
         # being claimed is skipped: that claim waits for this transaction, then drops the job.

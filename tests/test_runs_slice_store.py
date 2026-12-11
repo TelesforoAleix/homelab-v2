@@ -259,6 +259,64 @@ def test_cancelled_waiting_run_frees_the_repository(enabled):
     assert resumed["id"] == other and slices.prompt(enabled, resumed) == "Answer"
 
 
+@pytest.mark.parametrize("kind", ["never_started", "ticket", "message_queued"])
+def test_run_waiting_at_a_usage_limit_can_always_be_cancelled(enabled, kind):
+    from homelab.tasks import claim, finish
+
+    role = "ticket" if kind == "ticket" else "slice"
+    run_id = submitted(enabled, role=role)
+    child = submitted(enabled, request_id="child", role=role, after=["ticket-1"])
+    reset = datetime.now(UTC) + timedelta(days=5)
+    cancel = f"/v1/runs/{run_id}/cancel"
+    if kind == "ticket":
+        task = claim.claim(enabled)
+        assert CLIENT.post(cancel, headers=HEADERS).status_code == 409
+        event = {"event": "defer_usage", "task_id": task["id"], "job_id": task["job_id"]}
+        finish.record(enabled, finish.DeferUsage(**event, reset=reset.timestamp()))
+    else:
+        claimed = slices.claim(enabled)
+        assert CLIENT.post(cancel, headers=HEADERS).status_code == 409
+        if kind == "never_started":
+            slices.defer_usage(enabled, claimed, reset)
+        else:
+            slices.begin(enabled, claimed, claimed["executor"])
+            slices.prepared(enabled, run_id, "run-" + run_id.hex)
+            result = {
+                "status": "waiting",
+                "status_reason": "usage_limit",
+                "resumable": True,
+                "resume_at": reset,
+            }
+            slices.complete(enabled, claimed, result, "session", [], {})
+            message = {"message_id": "one", "text": "Answer"}
+            endpoint = f"/v1/runs/{run_id}/messages"
+            assert CLIENT.post(endpoint, headers=HEADERS, json=message).status_code == 200
+    saved = api_runs.read("factory", run_id)
+    assert (saved["status"], saved["status_reason"]) == ("waiting", "usage_limit")
+    assert not saved["resumable"]
+    submitted(enabled, request_id="next", role=role, branch="slice/next")
+    response = CLIENT.post(cancel, headers=HEADERS)
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelled"
+    assert response.json()["status_reason"] == "cancelled_by_client"
+    assert api_runs.read("factory", child)["status_reason"] == "predecessor"
+    assert enabled.execute("SELECT status, reason FROM homelab_tasks ORDER BY id").fetchall() == [
+        ("failed", "cancelled_by_client"),
+        ("failed", "predecessor"),
+        ("queued", None),
+    ]
+    assert [task for task, _ in scheduled(enabled)] == [3]
+    following = claim.claim(enabled) if kind == "ticket" else slices.claim(enabled)
+    assert (following["id"] if kind == "ticket" else following["task_id"]) == 3
+
+
+def test_cancel_of_a_client_wait_still_needs_a_resumable_run(enabled):
+    run_id = submitted(enabled)
+    enabled.execute("UPDATE homelab_runs SET status = 'waiting', status_reason = 'client_step'")
+    response = CLIENT.post(f"/v1/runs/{run_id}/cancel", headers=HEADERS)
+    assert response.status_code == 200 and response.json()["status"] == "waiting"
+
+
 @pytest.mark.parametrize("role", ["slice", "ticket"])
 def test_cancel_also_cancels_the_jobs_of_descendants(enabled, role):
     run_id = submitted(enabled)

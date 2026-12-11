@@ -1292,5 +1292,6 @@ until the latest reset of its reached windows. A wait can thus last days, while 
 lets a sleeping job hold its repository's lock against every later or less important one. A
 waiting whole run therefore looks again within the hour and queues behind the others, at no
 higher priority than theirs, rather than sleeping until the reset; `resume_at` keeps the true
-time. Cancelling a run cancels its scheduled job for the same reason. Tickets have no lock and
-keep their schedule.
+time. Cancelling a run cancels its scheduled job for the same reason, and a run that waits at a
+usage limit can always be cancelled, also before its first turn or with a message queued.
+Tickets have no lock and keep their schedule.
