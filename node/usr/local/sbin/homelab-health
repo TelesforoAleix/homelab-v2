@@ -1,13 +1,16 @@
 #!/usr/bin/python3 -I
-"""Report watched containers that stopped, went missing, restart or are unhealthy.
+"""Report stopped containers, full disks, stalled timers and ending executor logins.
 
-Run by homelab-health.service every 15 minutes. Reads Docker only (`docker ps -a` and
-`docker inspect` with fixed formats); it never starts, stops or changes a container.
+Run by homelab-health.service every 15 minutes. It only reads: `docker ps -a` and
+`docker inspect`, `systemctl show`, file system sizes and the two executor login files.
+From a login file it takes only whether a refresh token exists and, for Claude, its end
+time; nothing else is stored, sent or logged.
 A problem is sent through homelab-notify.sh when two checks in a row see it, once; when
 a sent problem is gone, one recovery message follows. Logs carry counts only.
 """
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -17,6 +20,13 @@ from pathlib import Path
 
 WATCH = Path("/etc/homelab-health/watch.json")
 LOCAL_WATCH = Path("/etc/homelab-health/watch.local.json")
+CHECKS = Path("/etc/homelab-health/checks.json")
+LOCAL_CHECKS = Path("/etc/homelab-health/checks.local.json")
+LOGINS = {
+    "claude": Path("/srv/factory/logins/claude/.credentials.json"),
+    "codex": Path("/srv/factory/logins/codex/auth.json"),
+}
+HYSTERESIS = 5
 STATE = Path("/var/lib/homelab-health/state.json")
 VOLUME = "/srv/homelab"
 NOTIFY = "/usr/local/sbin/homelab-notify.sh"
@@ -112,6 +122,170 @@ def problems(pairs: set[tuple[str, str]]) -> dict[str, str]:
     return found
 
 
+def number(value) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def read_checks() -> dict[str, dict[str, float]]:
+    merged: dict[str, dict[str, float]] = {"disks": {}, "timers": {}, "logins": {}}
+    for path in (CHECKS, LOCAL_CHECKS):
+        if path is LOCAL_CHECKS and not path.exists():
+            continue
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError) as error:
+            raise Malformed(f"{path}: {error.__class__.__name__}") from None
+        if not isinstance(data, dict) or not set(data) <= set(merged):
+            raise Malformed(f"{path}: expected {{disks, timers, logins}} objects")
+        for kind, entries in data.items():
+            valid = isinstance(entries, dict) and all(
+                isinstance(name, str) and name and number(limit) and limit >= 0
+                for name, limit in entries.items()
+            )
+            if kind == "timers":
+                valid = valid and all(name.endswith(".timer") for name in entries)
+            if kind == "logins":
+                valid = valid and set(entries) <= set(LOGINS)
+            if not valid:
+                raise Malformed(f"{path}: bad {kind} entries")
+            merged[kind].update(entries)
+    return merged
+
+
+Found = dict[str, tuple[str, str]]
+
+
+def disk_problems(limits: dict[str, float], previous: dict[str, dict]) -> Found:
+    found: Found = {}
+    for path, limit in limits.items():
+        key = f"disk:{path}"
+        if not os.path.ismount(path):
+            found[key] = ("unmounted", f"the disk at {path} is not mounted")
+            continue
+        # A reported disk is solved only when it is clear of the limit by a margin.
+        if previous.get(key, {}).get("sent"):
+            limit += HYSTERESIS
+        stats = os.statvfs(path)
+        if stats.f_blocks and stats.f_bavail * 100 / stats.f_blocks < limit:
+            free = int(stats.f_bavail * 100 / stats.f_blocks)
+            found[key] = ("space", f"the disk at {path} is nearly full, {free}% free")
+        elif stats.f_files and stats.f_favail * 100 / stats.f_files < limit:
+            free = int(stats.f_favail * 100 / stats.f_files)
+            found[key] = ("inodes", f"the disk at {path} is nearly out of inodes, {free}% free")
+    return found
+
+
+def systemctl_show(properties: str, units: list[str]) -> dict[str, dict[str, str]]:
+    result = subprocess.run(
+        ["systemctl", "show", "--timestamp=unix", "-p", properties, *units],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError("systemctl show failed")
+    shown = {}
+    for block in result.stdout.split("\n\n"):
+        fields = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+        if "Id" in fields:
+            shown[fields["Id"]] = fields
+    return shown
+
+
+def uptime_seconds() -> float:
+    return float(Path("/proc/uptime").read_text().split()[0])
+
+
+def timer_problems(limits: dict[str, float], now: datetime) -> Found:
+    if not limits:
+        return {}
+    timers = systemctl_show("Id,ActiveState,LastTriggerUSec", list(limits))
+    services = {name: name.removesuffix(".timer") + ".service" for name in limits}
+    results = systemctl_show("Id,Result,OnFailure", list(services.values()))
+    found: Found = {}
+    for name, limit in limits.items():
+        shown = timers.get(name, {})
+        last = shown.get("LastTriggerUSec", "")
+        if shown.get("ActiveState", "inactive") != "active":
+            found[f"timer:{name}"] = ("inactive", f"{name} is not active")
+        else:
+            age = (
+                now.timestamp() - int(last[1:])
+                if last.startswith("@") and last[1:].isdigit()
+                else uptime_seconds()
+            )
+            if age > limit * 3600:
+                unit = "hour" if limit == 1 else "hours"
+                found[f"timer:{name}"] = (
+                    "stale",
+                    f"{name} has not run for over {limit:g} {unit}",
+                )
+        service = services[name]
+        outcome = results.get(service, {})
+        if (
+            outcome.get("Result", "success") != "success"
+            and not outcome.get("OnFailure", "").strip()
+        ):
+            found[f"service:{service}"] = ("failed", f"{service} failed at its last run")
+    return found
+
+
+def login_end(name: str) -> tuple[bool, float | None]:
+    """Whether the login holds a refresh token, and for Claude its end in seconds."""
+    try:
+        data = json.loads(LOGINS[name].read_text())
+        if name == "claude":
+            oauth = data["claudeAiOauth"]
+            token, end = oauth["refreshToken"], oauth.get("refreshTokenExpiresAt")
+        else:
+            token, end = data["tokens"]["refresh_token"], None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False, None
+    if not isinstance(token, str) or not token:
+        return False, None
+    return True, end / 1000 if number(end) else None
+
+
+def login_problems(limits: dict[str, float], now: datetime) -> Found:
+    found: Found = {}
+    for name, days in limits.items():
+        renew = f"renew it on the node: sudo homelab-fence login {name}"
+        present, end = login_end(name)
+        if not present:
+            found[f"login:{name}"] = ("missing", f"the {name} login is missing; {renew}")
+        elif end is not None and end <= now.timestamp():
+            found[f"login:{name}"] = ("ended", f"the {name} login has ended; {renew}")
+        elif end is not None and end - now.timestamp() < days * 86400:
+            date = datetime.fromtimestamp(end, UTC).strftime("%Y-%m-%d %H:%M UTC")
+            found[f"login:{name}"] = ("ending", f"the {name} login ends on {date}; {renew}")
+    return found
+
+
+def container_found(pairs: set[tuple[str, str]]) -> Found:
+    return {key: (kind, f"{key} is {kind}") for key, kind in problems(pairs).items()}
+
+
+def recovery_text(key: str) -> str:
+    prefix, _, name = key.partition(":")
+    if prefix == "disk":
+        return f"the disk at {name} is fine again."
+    if prefix == "timer":
+        return f"{name} runs again."
+    if prefix == "service":
+        return f"{name} works again."
+    if prefix == "login":
+        return f"the {name} login is fine again."
+    return f"{key} is running again."
+
+
+def part_of(key: str) -> str:
+    prefix = key.partition(":")[0]
+    return {"disk": "disks", "timer": "timers", "service": "timers", "login": "logins"}.get(
+        prefix if ":" in key else "", "containers"
+    )
+
+
 def load_state() -> dict[str, dict]:
     try:
         data = json.loads(STATE.read_text())
@@ -147,30 +321,52 @@ def send(text: str) -> bool:
 
 def check(now: datetime | None = None) -> int:
     now = now or datetime.now(UTC)
-    found = problems(watched())
     previous = load_state()
-    current: dict[str, dict] = {}
+    parts = {
+        "containers": lambda: container_found(watched()),
+        "disks": lambda: disk_problems(read_checks()["disks"], previous),
+        "timers": lambda: timer_problems(read_checks()["timers"], now),
+        "logins": lambda: login_problems(read_checks()["logins"], now),
+    }
+    found: Found = {}
+    failed = set()
+    for name, run in parts.items():
+        try:
+            found.update(run())
+        except (Malformed, RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+            # Names the part and the error class only, never content.
+            print(
+                f"homelab-health: {name} part failed: {error.__class__.__name__}", file=sys.stderr
+            )
+            if isinstance(error, Malformed | RuntimeError):
+                print(f"homelab-health: {error}", file=sys.stderr)
+            failed.add(name)
+    since = now.strftime("%Y-%m-%d %H:%M UTC")
+    # A part that could not run leaves its open problems as they were.
+    current: dict[str, dict] = {
+        key: entry for key, entry in previous.items() if part_of(key) in failed
+    }
     alerts = []
-    for key, kind in found.items():
+    for key, (kind, _) in found.items():
         entry = previous.get(key)
         if entry is None:
-            current[key] = {
-                "kind": kind,
-                "since": now.strftime("%Y-%m-%d %H:%M UTC"),
-                "sent": False,
-            }
+            current[key] = {"kind": kind, "since": since, "sent": False}
             continue
         current[key] = {**entry, "kind": kind}
-        if not entry.get("sent"):
+        # A different login problem replaces the earlier one and is sent in its own right.
+        if key.startswith("login:") and entry.get("kind") != kind:
+            current[key] = {"kind": kind, "since": since, "sent": False}
+        if not current[key].get("sent"):
             alerts.append(key)
     recovered = sorted(
-        key for key, entry in previous.items() if key not in found and entry.get("sent")
+        key
+        for key, entry in previous.items()
+        if key not in found and entry.get("sent") and part_of(key) not in failed
     )
 
-    lines = [
-        f"Home Lab: {key} is {current[key]['kind']} (since {current[key]['since']})."
-        for key in alerts
-    ] + [f"Home Lab: {key} is running again." for key in recovered]
+    lines = [f"Home Lab: {found[key][1]} (since {current[key]['since']})." for key in alerts] + [
+        f"Home Lab: {recovery_text(key)}" for key in recovered
+    ]
     delivered = bool(lines) and send("\n".join(lines))
     if delivered:
         for key in alerts:
@@ -185,7 +381,7 @@ def check(now: datetime | None = None) -> int:
         + ("" if delivered or not lines else ", send failed"),
         file=sys.stderr,
     )
-    return 0 if delivered or not lines else 1
+    return 0 if (delivered or not lines) and not failed else 1
 
 
 def main() -> int:

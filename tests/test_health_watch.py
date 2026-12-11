@@ -2,6 +2,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -11,7 +12,26 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "node/usr/local/sbin/homelab-health"
 WATCH = ROOT / "node/etc/homelab-health/watch.json"
+CHECKS = ROOT / "node/etc/homelab-health/checks.json"
+UNITS = ROOT / "node/etc/systemd/system"
 NOW = datetime(2026, 12, 3, 10, 15, tzinfo=UTC)
+HOUR = 3600
+SINCE = "(since 2026-12-03 10:15 UTC)."
+FAKE_SYSTEMCTL = """#!{python}
+import json, os, sys
+units = json.load(open(os.environ["FAKE"] + "/units.json"))
+if os.path.exists(os.environ["FAKE"] + "/systemctl-fails"):
+    sys.exit(1)
+args = sys.argv[1:]
+assert args[:3] == ["show", "--timestamp=unix", "-p"], args
+wanted = args[3].split(",")
+blocks = []
+for unit in args[4:]:
+    shown = {{"Id": unit, "ActiveState": "inactive", "Result": "success", "OnFailure": ""}}
+    shown.update(units.get(unit, {{}}))
+    blocks.append("\\n".join(f"{{k}}={{shown.get(k, '')}}" for k in wanted))
+print("\\n\\n".join(blocks))
+"""
 
 
 def load():
@@ -43,6 +63,9 @@ class Node:
             'test -e "$FAKE/send-fails" && exit 1\n'
             'printf "%s\\n---\\n" "$1" >> "$FAKE/sent"\n'
         )
+        systemctl = tmp_path / "bin/systemctl"
+        systemctl.write_text(FAKE_SYSTEMCTL.format(python=sys.executable))
+        systemctl.chmod(0o755)
         docker.chmod(0o755)
         notify.chmod(0o755)
         monkeypatch.setenv("FAKE", str(tmp_path))
@@ -51,6 +74,24 @@ class Node:
         monkeypatch.setattr(self.health, "LOCAL_WATCH", tmp_path / "watch.local.json")
         monkeypatch.setattr(self.health, "STATE", tmp_path / "state/state.json")
         monkeypatch.setattr(self.health, "NOTIFY", str(notify))
+        monkeypatch.setattr(self.health, "CHECKS", tmp_path / "checks.json")
+        monkeypatch.setattr(self.health, "LOCAL_CHECKS", tmp_path / "checks.local.json")
+        monkeypatch.setattr(
+            self.health,
+            "LOGINS",
+            {"claude": tmp_path / "claude.json", "codex": tmp_path / "codex.json"},
+        )
+        # name -> (blocks, free blocks, files, free files); mounted unless listed in unmounted.
+        self.disks: dict[str, tuple[int, int, int, int]] = {}
+        self.unmounted: set[str] = set()
+        self.uptime = 100.0
+        monkeypatch.setattr(
+            self.health.os.path, "ismount", lambda path: str(path) not in self.unmounted
+        )
+        monkeypatch.setattr(self.health.os, "statvfs", self.statvfs)
+        monkeypatch.setattr(self.health, "uptime_seconds", lambda: self.uptime)
+        self.checks({})
+        self.units({})
         self.watch({"deployer-factory": ["runner", "ui"], "homelab": ["api"]})
         self.healthy()
 
@@ -60,6 +101,26 @@ class Node:
             (self.tmp / "watch.local.json").write_text(
                 local if isinstance(local, str) else json.dumps(local)
             )
+
+    def statvfs(self, path):
+        blocks, free, files, ffree = self.disks.get(str(path), (100, 90, 100, 90))
+        return os.statvfs_result((4096, 4096, blocks, free, free, files, ffree, ffree, 0, 255))
+
+    def checks(self, data, local=None):
+        (self.tmp / "checks.json").write_text(json.dumps(data))
+        if local is not None:
+            (self.tmp / "checks.local.json").write_text(
+                local if isinstance(local, str) else json.dumps(local)
+            )
+
+    def units(self, data):
+        (self.tmp / "units.json").write_text(json.dumps(data))
+
+    def claude(self, end_ms=None, token="rt-secret"):
+        oauth = {"accessToken": "at-secret", "scopes": ["x"], "refreshToken": token}
+        if end_ms is not None:
+            oauth["refreshTokenExpiresAt"] = end_ms
+        (self.tmp / "claude.json").write_text(json.dumps({"claudeAiOauth": oauth, "other": "s3"}))
 
     def healthy(self):
         self.containers = [
@@ -73,7 +134,7 @@ class Node:
         if status is not None:
             self.containers.append((project, service, "", status, health))
 
-    def run(self) -> int:
+    def run(self, now: datetime = NOW) -> int:
         (self.tmp / "ps").write_text(
             "".join(f"id{index}\n" for index in range(len(self.containers)))
         )
@@ -83,7 +144,7 @@ class Node:
             failing.unlink(missing_ok=True)
         else:
             failing.touch()
-        return self.health.check(NOW)
+        return self.health.check(now)
 
     def sent(self) -> list[str]:
         path = self.tmp / "sent"
@@ -236,6 +297,257 @@ def test_state_is_private_and_docker_is_only_read(node):
     calls = (node.tmp / "docker-calls").read_text().splitlines()
     assert {call.split()[0] for call in calls} == {"ps", "inspect"}
     assert all(call.startswith("ps -a ") for call in calls if call.startswith("ps"))
+
+
+def twice(node, **kwargs):
+    node.run(**kwargs)
+    return node.run(**kwargs)
+
+
+def trigger(seconds_ago: float) -> str:
+    return f"@{int(NOW.timestamp() - seconds_ago)}"
+
+
+def test_disk_space_inodes_and_unmounted_are_sent_and_solved(node):
+    node.checks({"disks": {"/": 15, "/boot": 15, "/data": 15}})
+    node.disks = {"/": (100, 12, 100, 90), "/boot": (100, 90, 100, 12)}
+    node.unmounted = {"/data"}
+    assert twice(node) == 0
+    assert node.sent() == [
+        f"Home Lab: the disk at / is nearly full, 12% free {SINCE}\n"
+        f"Home Lab: the disk at /boot is nearly out of inodes, 12% free {SINCE}\n"
+        f"Home Lab: the disk at /data is not mounted {SINCE}"
+    ]
+    node.disks, node.unmounted = {}, set()
+    node.run()
+    assert node.sent()[1:] == [
+        "Home Lab: the disk at / is fine again.\n"
+        "Home Lab: the disk at /boot is fine again.\n"
+        "Home Lab: the disk at /data is fine again."
+    ]
+
+
+def test_reported_disk_needs_five_points_more_to_be_solved(node):
+    node.checks({"disks": {"/": 15}})
+    node.disks = {"/": (100, 10, 100, 90)}
+    twice(node)
+    node.disks = {"/": (100, 18, 100, 90)}
+    node.run()
+    assert len(node.sent()) == 1
+    node.disks = {"/": (100, 20, 100, 90)}
+    node.run()
+    assert node.sent()[1:] == ["Home Lab: the disk at / is fine again."]
+    # An unreported disk just above the limit is no problem.
+    node.disks = {"/": (100, 16, 100, 90)}
+    twice(node)
+    assert len(node.sent()) == 2
+
+
+def test_file_system_without_inode_counts_is_checked_for_space_only(node):
+    node.checks({"disks": {"/": 15}})
+    node.disks = {"/": (100, 90, 0, 0)}
+    twice(node)
+    assert node.sent() == []
+
+
+def test_timer_problems_boot_case_and_recovery(node):
+    node.checks({"timers": {"a.timer": 26, "b.timer": 26, "c.timer": 26, "d.timer": 1}})
+    node.units(
+        {
+            "a.timer": {"ActiveState": "inactive"},
+            "b.timer": {"ActiveState": "active", "LastTriggerUSec": trigger(27 * HOUR)},
+            "c.timer": {"ActiveState": "active", "LastTriggerUSec": trigger(HOUR)},
+            "d.timer": {"ActiveState": "active", "LastTriggerUSec": ""},
+        }
+    )
+    node.uptime = 30 * 60
+    twice(node)
+    assert node.sent() == [
+        f"Home Lab: a.timer is not active {SINCE}\n"
+        f"Home Lab: b.timer has not run for over 26 hours {SINCE}"
+    ]
+    # Without a last start, the time since the boot counts.
+    node.uptime = 2 * HOUR
+    twice(node)
+    assert node.sent()[1] == f"Home Lab: d.timer has not run for over 1 hour {SINCE}"
+    node.units(
+        {f"{u}.timer": {"ActiveState": "active", "LastTriggerUSec": trigger(60)} for u in "abcd"}
+    )
+    node.run()
+    assert node.sent()[2] == (
+        "Home Lab: a.timer runs again.\nHome Lab: b.timer runs again.\n"
+        "Home Lab: d.timer runs again."
+    )
+
+
+def test_failed_service_without_on_failure_is_reported(node):
+    node.checks({"timers": {"a.timer": 26, "b.timer": 26}})
+    active = {"ActiveState": "active", "LastTriggerUSec": trigger(60)}
+    node.units(
+        {
+            "a.timer": active,
+            "b.timer": active,
+            "a.service": {"Result": "exit-code", "OnFailure": ""},
+            "b.service": {"Result": "exit-code", "OnFailure": "homelab-notify@b.service"},
+        }
+    )
+    twice(node)
+    assert node.sent() == [f"Home Lab: a.service failed at its last run {SINCE}"]
+    node.units({"a.timer": active, "b.timer": active})
+    node.run()
+    assert node.sent()[1:] == ["Home Lab: a.service works again."]
+
+
+NOT_YET = (NOW.timestamp() + 40 * 86400) * 1000
+
+
+def test_login_ending_ended_and_missing_replace_each_other_without_solved(node):
+    node.checks({"logins": {"claude": 7}})
+    end = (NOW.timestamp() + 3 * 86400) * 1000
+    node.claude(end)
+    twice(node)
+    date = datetime.fromtimestamp(end / 1000, UTC).strftime("%Y-%m-%d %H:%M UTC")
+    renew = "renew it on the node: sudo homelab-fence login claude"
+    assert node.sent() == [f"Home Lab: the claude login ends on {date}; {renew} {SINCE}"]
+    node.run()
+    assert len(node.sent()) == 1
+    node.claude((NOW.timestamp() - 60) * 1000)
+    node.run()
+    assert node.sent()[1:] == [f"Home Lab: the claude login has ended; {renew} {SINCE}"]
+    (node.tmp / "claude.json").unlink()
+    node.run()
+    assert node.sent()[2:] == [f"Home Lab: the claude login is missing; {renew} {SINCE}"]
+    node.claude(NOT_YET)
+    node.run()
+    assert node.sent()[3:] == ["Home Lab: the claude login is fine again."]
+
+
+def test_codex_login_needs_only_a_refresh_token(node):
+    node.checks({"logins": {"codex": 7}})
+    (node.tmp / "codex.json").write_text(json.dumps({"tokens": {"refresh_token": "x"}}))
+    twice(node)
+    assert node.sent() == []
+    (node.tmp / "codex.json").write_text(json.dumps({"tokens": {}}))
+    twice(node)
+    assert "the codex login is missing" in node.sent()[0]
+
+
+@pytest.mark.parametrize("content", ["{nope", "[]", '{"claudeAiOauth": {"refreshToken": ""}}'])
+def test_login_without_token_or_unreadable_is_missing(node, content):
+    node.checks({"logins": {"claude": 7}})
+    (node.tmp / "claude.json").write_text(content)
+    twice(node)
+    assert "the claude login is missing" in node.sent()[0]
+
+
+def test_login_secrets_never_reach_message_state_or_log(node, capsys):
+    node.checks({"logins": {"claude": 7}})
+    node.claude((NOW.timestamp() + 86400) * 1000)
+    twice(node)
+    seen = "".join(node.sent()) + node.health.STATE.read_text() + capsys.readouterr().err
+    seen += (node.tmp / "attempts").read_text()
+    for secret in ("rt-secret", "at-secret", "s3"):
+        assert secret not in seen
+
+
+def test_failing_part_leaves_its_problems_and_others_still_report(node):
+    node.checks({"disks": {"/": 15}, "timers": {"a.timer": 26}})
+    node.units({"a.timer": {"ActiveState": "inactive"}})
+    node.disks = {"/": (100, 5, 100, 90)}
+    twice(node)
+    assert len(node.sent()) == 1
+    node.disks = {"/": (100, 90, 100, 90)}
+    (node.tmp / "systemctl-fails").touch()
+    node.set("homelab", "api", "exited")
+    assert twice(node) == 1
+    sent = node.sent()
+    assert "the disk at / is fine again." in sent[1]
+    assert "homelab/api is stopped" in sent[2]
+    assert "a.timer" not in "".join(sent[1:])
+    state = json.loads(node.health.STATE.read_text())["problems"]
+    assert state["timer:a.timer"]["sent"] is True
+    (node.tmp / "systemctl-fails").unlink()
+    assert node.run() == 0
+
+
+def test_failed_container_part_does_not_stop_the_other_parts(node):
+    node.checks({"disks": {"/": 15}})
+    node.disks = {"/": (100, 5, 100, 90)}
+    (node.tmp / "watch.json").write_text("{bad")
+    assert twice(node) == 1
+    assert "nearly full" in node.sent()[0]
+
+
+def test_old_state_file_stays_valid(node):
+    node.set("homelab", "api", "exited")
+    node.health.STATE.parent.mkdir()
+    node.health.STATE.write_text(
+        json.dumps({"problems": {"homelab/api": {"kind": "stopped", "since": "x", "sent": True}}})
+    )
+    node.checks({"disks": {"/": 15}})
+    assert node.run() == 0
+    assert node.sent() == []
+
+
+def test_local_checks_replace_or_add_one_key(node):
+    node.checks(
+        {"disks": {"/": 15, "/boot": 15}}, local={"disks": {"/": 99}, "timers": {"x.timer": 1}}
+    )
+    node.units({"x.timer": {"ActiveState": "inactive"}})
+    twice(node)
+    assert node.sent() == [
+        f"Home Lab: the disk at / is nearly full, 90% free {SINCE}\n"
+        f"Home Lab: x.timer is not active {SINCE}"
+    ]
+
+
+def test_missing_local_checks_file_is_fine(node):
+    node.checks({"disks": {"/": 15}})
+    assert not node.health.LOCAL_CHECKS.exists()
+    assert twice(node) == 0
+
+
+@pytest.mark.parametrize(
+    "local",
+    [
+        "{nope",
+        "[]",
+        '{"discs": {}}',
+        '{"disks": []}',
+        '{"disks": {"/": "15"}}',
+        '{"disks": {"/": true}}',
+        '{"timers": {"a.service": 1}}',
+        '{"logins": {"gemini": 7}}',
+    ],
+)
+def test_malformed_checks_file_fails_the_unit(node, local):
+    node.checks({}, local=local)
+    node.set("homelab", "api", "exited")
+    assert node.run() == 1
+    assert node.run() == 1
+    assert "homelab/api is stopped" in node.sent()[0]
+
+
+def test_committed_checks_are_well_formed_and_cover_every_timer():
+    checks = json.loads(CHECKS.read_text())
+    assert set(checks) == {"disks", "timers", "logins"}
+    assert set(checks["logins"]) == {"claude", "codex"}
+    unchecked = {
+        "homelab-health.timer": "this check itself",
+        "homelab-watchdog.timer": "runs once per boot",
+    }
+    timers = {path.name for path in UNITS.glob("*.timer")}
+    messages = [
+        *(
+            f"Add {t} to node/etc/homelab-health/checks.json"
+            for t in sorted(timers - set(checks["timers"]) - set(unchecked))
+        ),
+        *(
+            f"Remove {t} from node/etc/homelab-health/checks.json"
+            for t in sorted(set(checks["timers"]) - timers)
+        ),
+    ]
+    assert not messages, "\n".join(messages)
 
 
 # Map (project, service) to the reason it must not be watched.
