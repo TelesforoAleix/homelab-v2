@@ -258,7 +258,7 @@ def test_health_check_units_read_docker_and_alert_on_their_own_failure():
     assert service.get("Service", "NoNewPrivileges") == "yes"
     assert service.get("Service", "ProtectSystem") == "strict"
     assert service.get("Service", "PrivateTmp") == "yes"
-    assert service.get("Service", "CapabilityBoundingSet") == ""
+    assert service.get("Service", "CapabilityBoundingSet") == "CAP_DAC_READ_SEARCH"
     assert not service.has_option("Service", "ReadWritePaths")
     assert service.get("Service", "RestrictAddressFamilies") == "AF_UNIX AF_INET AF_INET6"
     assert not service.has_section("Install")

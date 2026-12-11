@@ -1295,3 +1295,15 @@ higher priority than theirs, rather than sleeping until the reset; `resume_at` k
 time. Cancelling a run cancels its scheduled job for the same reason, and a run that waits at a
 usage limit can always be cancelled, also before its first turn or with a message queued.
 Tickets have no lock and keep their schedule.
+
+**2026-12-11 — The health check also reports disks, timers and executor logins.** A Claude
+login ended on its fixed day and every run failed for days with no message, so the check that
+saw containers only now sees the other three failures that reached nobody. Limits live in a
+reviewed `checks.json` plus a node-only `checks.local.json`; a test requires every timer to be
+listed or excused. The four parts run independently and a part that cannot run keeps its open
+problems, so one broken source neither hides the others nor sends false recoveries. A disk is
+solved only 5 points above its limit to avoid flapping. A timer that never fired counts from
+the boot. A failed timer service is reported only when it has no `OnFailure=`, which already
+alerts. The unit gains `CAP_DAC_READ_SEARCH` because the login folders are `0700` and owned by
+service users; the script takes only the refresh token's presence and Claude's end time from
+them, and states no other value in messages, state or logs.

@@ -152,22 +152,47 @@ sudo diff -uN /usr/local/sbin/homelab-restore-check node/usr/local/sbin/homelab-
 sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-dump node/usr/local/sbin/homelab-restore-check /usr/local/sbin/
 ```
 
-## Container health alerts
+## Health alerts
 
 `homelab-health.timer` runs `homelab-health.service` five minutes after boot and every 15
-minutes. The check reads Docker only and reports a watched compose service whose container is
-missing, not running, restarting or unhealthy (`starting` is fine) once two checks in a row see
-it, in one plain message per check; when a reported service is back, one recovery message
-follows. Watched services are `{project: [services]}` in `/etc/homelab-health/watch.json` plus
-the optional node-only `/etc/homelab-health/watch.local.json` (same format, `root:root` `0644`,
-never committed) for the private applications. A malformed file, an unreadable Docker or a
-failed send fails the unit, which alerts as `homelab-notify@health.service`; an unsent problem
-or recovery is retried at the next check. Open problems are in
-`/var/lib/homelab-health/state.json` (`0600`); the "since" time is the first check that saw the
-problem. With the data volume locked the check does nothing.
-A test compares the watch list with the files defining the local services.
+minutes. The check only reads: Docker, `systemctl show`, file system sizes and the two executor
+login files. It reports, once two checks in a row see a problem, in one plain message per
+check; when a reported problem is gone, one recovery message follows. Four parts run one after
+the other; a part that cannot run leaves its open problems as they were, the others still
+report, and the unit fails at the end.
 
-Install the script, the watch list and the two units as in step 6 of
+- **Containers:** a watched compose service whose container is missing, not running,
+  restarting or unhealthy (`starting` is fine). Watched services are `{project: [services]}`
+  in `/etc/homelab-health/watch.json` plus the optional node-only
+  `/etc/homelab-health/watch.local.json` (same format, `root:root` `0644`, never committed)
+  for the private applications. A test compares the watch list with the files defining the
+  local services.
+- **Disks, timers and logins** come from `/etc/homelab-health/checks.json` plus the optional
+  node-only `/etc/homelab-health/checks.local.json` (same shape, `root:root` `0644`, never
+  committed), where an entry replaces or adds that one key: `disks` maps a mount point to
+  the least free space in percent, `timers` maps a timer to the most hours since its last
+  start, `logins` maps `claude` or `codex` to the days of warning before a recorded end.
+  A disk is reported when its free space or free inodes are under the limit or the path is not
+  a mount point, and solved when both are 5 points above the limit. A timer is reported when
+  it is not active or its last start is older than its limit (the time since the boot counts
+  when it has not fired); its service is reported separately when its `Result` is not
+  `success` and it has no `OnFailure=`. A login is reported when its file is missing,
+  unreadable or holds no refresh token, when the Claude end recorded in it is nearer than the
+  limit, and again, as its own problem, when that end has passed. The Codex login records no
+  end. The script takes only the presence of the refresh token and the end time from these
+  files and never stores, sends or logs anything else. To renew a login, run on the node
+  `sudo homelab-fence login claude` or `sudo homelab-fence login codex`.
+  A test compares `checks.json` with the `*.timer` files, so a new timer must be added there
+  or named as an exception in the test.
+
+A malformed file, an unreadable Docker or `systemctl`, or a failed send fails the unit, which
+alerts as `homelab-notify@health.service`; an unsent problem or recovery is retried at the
+next check. Open problems are in `/var/lib/homelab-health/state.json` (`0600`); the "since"
+time is the first check that saw the problem. The unit holds `CAP_DAC_READ_SEARCH` because the
+login folders are `0700` and belong to service users. With the data volume locked the check
+does nothing.
+
+Install the script, the watch list, the checks list and the two units as in step 6 of
 [Rebuilding the node](#rebuilding-the-node), after showing each diff, then:
 
 ```bash
@@ -179,9 +204,12 @@ systemctl status homelab-health.service --no-pager
 sudo systemd-analyze security homelab-health.service --no-pager
 ```
 
-To test, stop a watched container and expect one message within 30 minutes; start it and
+To test a container, stop a watched one and expect one message within 30 minutes; start it and
 expect the recovery message at the next check. Start the service by hand to shorten the wait;
-two starts in a row count as two checks.
+two starts in a row count as two checks. To test a disk, timer or login, put a limit that is
+sure to be crossed (a disk at `100`, a timer at `0`, a login at `3650`) in
+`/etc/homelab-health/checks.local.json`, start the service twice, then remove the entry and
+start it once for the recovery message.
 
 ```bash
 sudo docker stop deployer-factory-ui-1
@@ -191,7 +219,8 @@ sudo systemctl start homelab-health.service
 ```
 
 To roll back, `sudo systemctl disable --now homelab-health.timer`, then remove the script, the
-units, `/etc/homelab-health` and `/var/lib/homelab-health` and reload units.
+units, `/etc/homelab-health` and `/var/lib/homelab-health` and reload units. To roll back only
+the new checks, install the previous script and unit from git and remove `checks.json`.
 
 ## Node file drift
 
@@ -455,6 +484,7 @@ SSH accounts work through Tailscale.
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-drift /usr/local/sbin/homelab-drift
    sudo install -d -m 0755 -o root -g root /etc/homelab-health
    sudo install -m 0644 -o root -g root node/etc/homelab-health/watch.json /etc/homelab-health/watch.json
+   sudo install -m 0644 -o root -g root node/etc/homelab-health/checks.json /etc/homelab-health/checks.json
    sudo install -d -m 0700 -o root -g root /var/lib/homelab-copy
    sudo install -m 0755 -o root -g root node/usr/local/sbin/*.sh /usr/local/sbin/
    sudo install -m 0644 -o root -g root node/opt/homelab-telegram-bot/*.py /opt/homelab-telegram-bot/
@@ -565,7 +595,8 @@ SSH accounts work through Tailscale.
    `/slice` from their phone after the private `context_files` list is configured.
 
    Recreate the node-only `/etc/homelab-health/watch.local.json` for the private applications
-   (see [Container health alerts](#container-health-alerts)); without it they are not watched.
+   and, for their timers, `/etc/homelab-health/checks.local.json`
+   (see [Health alerts](#health-alerts)); without them they are not watched.
 
    `--generators=yes` supplies the mount unit from fstab during verification. Vendor units
    may warn about removed directives; resolve failures in the recorded units before proceeding.

@@ -1,0 +1,5 @@
+{
+  "disks": {"/": 15, "/boot": 15, "/srv/homelab": 15, "/srv/homelab-bulk": 15},
+  "timers": {"homelab-dump.timer": 26, "homelab-offsite.timer": 26, "homelab-copy-reminder.timer": 26, "homelab-drift.timer": 3, "homelab-context-refresh.timer": 1, "homelab-image-cost-notice.timer": 1},
+  "logins": {"claude": 7, "codex": 7}
+}

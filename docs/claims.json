@@ -3919,8 +3919,8 @@
    "id": "ops-rebuild-pull",
    "doc": "docs/operations.md",
    "doc_lines": [
-    239,
-    240
+    268,
+    269
    ],
    "text": "The stack unit builds the checked-out code with compose up --build.",
    "sources": [
@@ -3937,8 +3937,8 @@
    "id": "ops-rebuild-crypttab",
    "doc": "docs/operations.md",
    "doc_lines": [
-    297,
-    301
+    326,
+    330
    ],
    "text": "The managed crypttab and fstab entries register both volumes with noauto.",
    "sources": [
@@ -3962,8 +3962,8 @@
    "id": "ops-runtime-disabled",
    "doc": "docs/operations.md",
    "doc_lines": [
-    333,
-    333
+    362,
+    362
    ],
    "text": "The docker.service, docker.socket and containerd.service drop-ins refuse to start unless /srv/homelab and /srv/homelab-bulk are both mount points.",
    "sources": [
@@ -3994,8 +3994,8 @@
    "id": "ops-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    575,
-    576
+    606,
+    607
    ],
    "text": "ufw allows tailscale0 and 41641/udp on Wi-Fi, and DOCKER-USER drops inbound traffic from wlp1s0 and eno1.",
    "sources": [
@@ -4026,8 +4026,8 @@
    "id": "ops-console-timeout",
    "doc": "docs/operations.md",
    "doc_lines": [
-    605,
-    605
+    636,
+    636
    ],
    "text": "Console shells set a read-only TMOUT of 900 seconds.",
    "sources": [
@@ -4044,8 +4044,8 @@
    "id": "ops-bot-token-tpm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    706,
-    706
+    737,
+    737
    ],
    "text": "The bot, notifier and watchdog load token.cred as the bot-token credential, which is sealed to the TPM2 without PCR binding.",
    "sources": [
@@ -4076,8 +4076,8 @@
    "id": "ops-secrets-litellm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    673,
-    674
+    704,
+    705
    ],
    "text": "Both gateway key files are Compose secrets listed only on the LiteLLM service, whose entrypoint reads them at startup.",
    "sources": [
@@ -4122,8 +4122,8 @@
    "id": "ops-mac-urls",
    "doc": "docs/operations.md",
    "doc_lines": [
-    668,
-    670
+    699,
+    701
    ],
    "text": "Unset Mac URLs default to a closed loopback endpoint.",
    "sources": [
@@ -4147,8 +4147,8 @@
    "id": "ops-env-paths",
    "doc": "docs/operations.md",
    "doc_lines": [
-    667,
-    667
+    698,
+    698
    ],
    "text": "Compose substitutes HOMELAB_DB_PASSWORD and the brain, corpus, Postgres and models paths, which .env.example lists for the .env file Compose reads.",
    "sources": [
@@ -4193,8 +4193,8 @@
    "id": "ops-embed-large-uid",
    "doc": "docs/operations.md",
    "doc_lines": [
-    835,
-    835
+    866,
+    866
    ],
    "text": "llama-embed-large runs as 10001:10001 and downloads Qwen3-Embedding-4B Q8_0 into the models/embed-large directory.",
    "sources": [
@@ -4218,8 +4218,8 @@
    "id": "ops-ingest-collection",
    "doc": "docs/operations.md",
    "doc_lines": [
-    855,
-    855
+    886,
+    886
    ],
    "text": "The active collection defaults to about_aleix and can be brain.",
    "sources": [
@@ -4236,8 +4236,8 @@
    "id": "ops-watchdog",
    "doc": "docs/operations.md",
    "doc_lines": [
-    880,
-    880
+    911,
+    911
    ],
    "text": "The watchdog timer runs 90 seconds after boot.",
    "sources": [
@@ -4254,8 +4254,8 @@
    "id": "ops-runs-roles",
    "doc": "docs/operations.md",
    "doc_lines": [
-    916,
-    916
+    947,
+    947
    ],
    "text": "The api service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -4279,8 +4279,8 @@
    "id": "ops-runkeys-mount",
    "doc": "docs/operations.md",
    "doc_lines": [
-    919,
-    919
+    950,
+    950
    ],
    "text": "Only the api mounts /etc/homelab/run-keys.json read-only.",
    "sources": [
@@ -4297,8 +4297,8 @@
    "id": "ops-copy-reply",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1689,
-    1691
+    1720,
+    1722
    ],
    "text": "The bot replies with fixed texts for no card, a finished copy, a failed copy and an unreachable Mac.",
    "sources": [
@@ -4336,8 +4336,8 @@
    "id": "ops-copy-refuses",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1697,
-    1699
+    1728,
+    1730
    ],
    "text": "The Mac copy refuses the startup volume and its APFS container and names files homelab-originals-YYYY-MM-DD-HHMM.tar.age.",
    "sources": [
@@ -4361,8 +4361,8 @@
    "id": "ops-copy-stream",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1701,
-    1701
+    1732,
+    1732
    ],
    "text": "homelab-copy collects folders matching *-data/originals.",
    "sources": [
@@ -4379,8 +4379,8 @@
    "id": "ops-copy-state",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1713,
-    1713
+    1744,
+    1744
    ],
    "text": "The last good copy is recorded in /var/lib/homelab-copy/last-good.json.",
    "sources": [
@@ -4397,8 +4397,8 @@
    "id": "ops-copy-reminder",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1714,
-    1719
+    1745,
+    1750
    ],
    "text": "A daily persistent timer alerts through the notifier when the last good copy by either path is more than two days old or missing.",
    "sources": [
@@ -4436,8 +4436,8 @@
    "id": "ops-manage-routes",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1878,
-    1878
+    1909,
+    1909
    ],
    "text": "The api serves /v1/manage/routes and /v1/manage/providers.",
    "sources": [
@@ -4461,8 +4461,8 @@
    "id": "ops-manage-providers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1889,
-    1890
+    1920,
+    1921
    ],
    "text": "Local provider checks call /models with a two-second timeout and cache the state for 30 seconds.",
    "sources": [
@@ -4486,8 +4486,8 @@
    "id": "ops-manage-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1891,
-    1891
+    1922,
+    1922
    ],
    "text": "documents() computes version as the SHA-256 digest of raw route table bytes.",
    "sources": [
@@ -4636,8 +4636,8 @@
    "id": "ops-mode-sudoers",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1285,
-    1285
+    1316,
+    1316
    ],
    "text": "The sudoers file is validated with visudo and installed with mode 0440, the file mode the installed-modes table gives for node/etc/sudoers.d.",
    "sources": [
@@ -4668,8 +4668,8 @@
    "id": "ops-mode-ssh",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1272,
-    1272
+    1303,
+    1303
    ],
    "text": "The SSH hardening file is installed with mode 0600.",
    "sources": [
@@ -4686,8 +4686,8 @@
    "id": "ops-mode-ufw",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1273,
-    1273
+    1304,
+    1304
    ],
    "text": "The ufw files are installed with mode 0640.",
    "sources": [
@@ -4704,8 +4704,8 @@
    "id": "ops-mode-polkit",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1286,
-    1286
+    1317,
+    1317
    ],
    "text": "rules.d is root:polkitd 0750 and the rule 0644.",
    "sources": [
@@ -4729,8 +4729,8 @@
    "id": "ops-mode-sbin",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1299,
-    1299
+    1330,
+    1330
    ],
    "text": "Scripts in /usr/local/sbin are installed 0755.",
    "sources": [
@@ -4747,8 +4747,8 @@
    "id": "ops-mode-units",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1278,
-    1278
+    1309,
+    1309
    ],
    "text": "Units are installed 0644.",
    "sources": [
@@ -4765,8 +4765,8 @@
    "id": "ops-mode-bot",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1291,
-    1291
+    1322,
+    1322
    ],
    "text": "Bot Python files are installed 0644.",
    "sources": [
@@ -5148,9 +5148,9 @@
    "doc": "docs/operations.md",
    "doc_lines": [
     157,
-    158
+    160
    ],
-   "text": "homelab-health.timer runs homelab-health.service five minutes after boot and every 15 minutes, and the check reads Docker only.",
+   "text": "homelab-health.timer runs homelab-health.service five minutes after boot and every 15 minutes, and the check only reads Docker, systemctl show, file system sizes and the two login files.",
    "sources": [
     {
      "path": "node/etc/systemd/system/homelab-health.timer",
@@ -5162,8 +5162,8 @@
     {
      "path": "node/usr/local/sbin/homelab-health",
      "lines": [
-      69,
-      76
+      79,
+      84
      ]
     }
    ]
@@ -5172,23 +5172,23 @@
    "id": "health-check-problems",
    "doc": "docs/operations.md",
    "doc_lines": [
-    158,
-    161
+    164,
+    169
    ],
    "text": "A watched service is reported when its container is missing, not running, restarting or unhealthy (starting is fine), once two checks in a row see it, in one message per check, followed by one recovery message when it is back.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-health",
      "lines": [
-      99,
-      111
+      103,
+      121
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-health",
      "lines": [
-      155,
-      174
+      349,
+      372
      ]
     }
    ]
@@ -5197,23 +5197,23 @@
    "id": "health-check-watch-list",
    "doc": "docs/operations.md",
    "doc_lines": [
-    161,
-    163
+    166,
+    168
    ],
    "text": "Watched services come from /etc/homelab-health/watch.json plus the optional /etc/homelab-health/watch.local.json.",
    "sources": [
     {
      "path": "node/usr/local/sbin/homelab-health",
      "lines": [
-      18,
-      19
+      21,
+      22
      ]
     },
     {
      "path": "node/usr/local/sbin/homelab-health",
      "lines": [
-      53,
-      60
+      63,
+      70
      ]
     }
    ]
@@ -5222,8 +5222,8 @@
    "id": "health-check-failure-alert",
    "doc": "docs/operations.md",
    "doc_lines": [
-    163,
-    165
+    188,
+    191
    ],
    "text": "A failed send fails the unit, which alerts through homelab-notify@health.service, mapped to homelab-health.service; unsent problems and recoveries are retried at the next check.",
    "sources": [
@@ -5244,8 +5244,58 @@
     {
      "path": "node/usr/local/sbin/homelab-health",
      "lines": [
-      175,
-      188
+      374,
+      384
+     ]
+    }
+   ]
+  },
+  {
+   "id": "health-check-checks-list",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    170,
+    186
+   ],
+   "text": "Disk, timer and login limits come from /etc/homelab-health/checks.json plus the optional /etc/homelab-health/checks.local.json, where an entry replaces or adds one key.",
+   "sources": [
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      23,
+      24
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      129,
+      154
+     ]
+    }
+   ]
+  },
+  {
+   "id": "health-check-login-capability",
+   "doc": "docs/operations.md",
+   "doc_lines": [
+    191,
+    193
+   ],
+   "text": "The health unit holds CAP_DAC_READ_SEARCH to read the 0700 executor login folders, and the script takes only the refresh token's presence and the Claude end time from them.",
+   "sources": [
+    {
+     "path": "node/etc/systemd/system/homelab-health.service",
+     "lines": [
+      34,
+      36
+     ]
+    },
+    {
+     "path": "node/usr/local/sbin/homelab-health",
+     "lines": [
+      234,
+      247
      ]
     }
    ]
@@ -5254,8 +5304,8 @@
    "id": "ops-runs-service-role-env",
    "doc": "docs/operations.md",
    "doc_lines": [
-    916,
-    916
+    947,
+    947
    ],
    "text": "The runs service sets HOMELAB_RUN_ROLES from the HOMELAB_RUN_ROLES variable, defaulting to an empty value.",
    "sources": [
@@ -5272,8 +5322,8 @@
    "id": "ops-copy-inbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1701,
-    1701
+    1732,
+    1732
    ],
    "text": "homelab-copy appends frontline/inbox when it exists or is a symlink.",
    "sources": [
@@ -5290,8 +5340,8 @@
    "id": "ops-copy-tar-age",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1701,
-    1701
+    1732,
+    1732
    ],
    "text": "homelab-copy pipes the tar archive into age -R with the recipient file /etc/homelab-copy.recipient.",
    "sources": [
@@ -5315,8 +5365,8 @@
    "id": "ops-manage-table-path",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1891,
-    1891
+    1922,
+    1922
    ],
    "text": "The route table the management documents hash is config/litellm.yaml (TABLE).",
    "sources": [
@@ -5333,8 +5383,8 @@
    "id": "ops-launcher-recover-unfinished",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1125,
-    1127
+    1156,
+    1158
    ],
    "text": "task-recover asks Docker only about launcher records whose exit code is still null, and removes no record.",
    "sources": [
@@ -5351,8 +5401,8 @@
    "id": "ops-fence-login-mode",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1030,
-    1034
+    1061,
+    1065
    ],
    "text": "The fence accepts a login folder only as a real directory owned by 21000:21000 with mode 0700, 0710, 0701 or 0711.",
    "sources": [
@@ -5369,8 +5419,8 @@
    "id": "offsite-schedule",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1590,
-    1591
+    1621,
+    1622
    ],
    "text": "The offsite timer runs nightly at 01:00 UTC and catches missed runs.",
    "sources": [
@@ -5387,8 +5437,8 @@
    "id": "offsite-size-confirm",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1593,
-    1595
+    1624,
+    1626
    ],
    "text": "Offsite streams into rclone rcat and confirms only after the single object size equals the encrypted byte count.",
    "sources": [
@@ -5419,8 +5469,8 @@
    "id": "offsite-failure-kills",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1598,
-    1599
+    1629,
+    1630
    ],
    "text": "A failed stream kills rclone before closing its input to prevent publishing a partial object.",
    "sources": [
@@ -5437,8 +5487,8 @@
    "id": "offsite-config-private",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1610,
-    1613
+    1641,
+    1644
    ],
    "text": "Offsite configuration uses a Cloudflare S3 remote with no_check_bucket and no_head and a bucket alias, stored root-only in a 0700 directory and 0600 file.",
    "sources": [
@@ -5455,8 +5505,8 @@
    "id": "offsite-failure-alert",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1596,
-    1597
+    1627,
+    1628
    ],
    "text": "Offsite failures alert through homelab-notify@offsite.service, which maps to the offsite service journal.",
    "sources": [
@@ -5480,8 +5530,8 @@
    "id": "offsite-sandbox",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1617,
-    1619
+    1648,
+    1650
    ],
    "text": "The offsite service mounts credentials and data read-only, writes only its copy state, and keeps only CAP_DAC_READ_SEARCH.",
    "sources": [
@@ -5544,8 +5594,8 @@
    "id": "offsite-utc-name",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1593,
-    1595
+    1624,
+    1626
    ],
    "text": "Offsite object names use UTC to the minute and the same timestamp as the last-good record.",
    "sources": [
@@ -5576,8 +5626,8 @@
    "id": "rehearsal-fetch",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1812,
-    1813
+    1843,
+    1844
    ],
    "text": "The rehearsal fetch selects the newest matching archive name, ignores probes, reports only name and size, and streams rclone cat using the private rclone configuration.",
    "sources": [
@@ -5608,8 +5658,8 @@
    "id": "rehearsal-extract",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1821,
-    1823
+    1852,
+    1854
    ],
    "text": "Rehearsal extraction requires a mounted data volume and 10 GiB free, creates a 0700 scratch directory, and uses the tar data filter.",
    "sources": [
@@ -5626,8 +5676,8 @@
    "id": "rehearsal-compare",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1824,
-    1827
+    1855,
+    1858
    ],
    "text": "The rehearsal compares originals discovered by glob, checks SHA-256 for equal size and second-precision mtime, and counts changed, copy-only and live-only files without failing.",
    "sources": [
@@ -5658,8 +5708,8 @@
    "id": "rehearsal-dumps",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1828,
-    1830
+    1859,
+    1861
    ],
    "text": "The rehearsal discovers the restored originals/postgres folder containing both required dump series and selects the newest dump of each.",
    "sources": [
@@ -5690,8 +5740,8 @@
    "id": "rehearsal-database-check",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1831,
-    1832
+    1862,
+    1863
    ],
    "text": "Rehearsal pg_restore uses exit-on-error and no-owner; table lists must match live, and restored/live table counts are recorded without a count equality requirement.",
    "sources": [
@@ -5715,8 +5765,8 @@
    "id": "rehearsal-platform",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1833,
-    1835
+    1864,
+    1866
    ],
    "text": "The rehearsal starts the API against the restored database with its startup migrations, then requires HTTP 200 with a JSON body from an in-container GET /v1/contracts/usage within 120 seconds using runs:read.",
    "sources": [
@@ -5747,8 +5797,8 @@
    "id": "rehearsal-api-settings",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1835,
-    1838
+    1866,
+    1869
    ],
    "sources": [
     {
@@ -5779,8 +5829,8 @@
    "id": "rehearsal-pending",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1842,
-    1844
+    1873,
+    1875
    ],
    "text": "The rehearsal inspects the runner image id and runs cplane pending with a mounted passwordless restored database URL file, recording only the output line count.",
    "sources": [
@@ -5804,8 +5854,8 @@
    "id": "rehearsal-report",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1845,
-    1848
+    1876,
+    1879
    ],
    "text": "Rehearsal reports contain stamp, optional object, step seconds/results/counts and total seconds, and are saved with mode 0600 under a private report directory before printing.",
    "sources": [
@@ -5850,8 +5900,8 @@
    "id": "rehearsal-isolation",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1855,
-    1856
+    1886,
+    1887
    ],
    "text": "Rehearsal containers use only the rehearsal network, never pull images, disable container logging and publish no ports; the network is internal.",
    "sources": [
@@ -5875,8 +5925,8 @@
    "id": "rehearsal-cleanup",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1859,
-    1861
+    1890,
+    1892
    ],
    "text": "The rehearsal cleans its containers, network and scratch on exit, including failure and termination signals, unless keep is requested; removal errors fail the command.",
    "sources": [
@@ -5907,8 +5957,8 @@
    "id": "rehearsal-cleanup-scope",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1869,
-    1869
+    1900,
+    1900
    ],
    "text": "Cleanup validates stamps and selects only rehearsal-labelled Docker resources with exact rehearsal names, and scratch folders with valid rehearsal stamps.",
    "sources": [
@@ -5932,8 +5982,8 @@
    "id": "rehearsal-failure-reasons",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1848,
-    1851
+    1879,
+    1882
    ],
    "text": "A failed rehearsal step adds a fixed reason for a known cause or the exception class name; an API timeout fails the run, skips later checks and returns nonzero.",
    "sources": [
@@ -5978,8 +6028,8 @@
    "id": "rehearsal-health-gateway",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1839,
-    1840
+    1870,
+    1871
    ],
    "text": "The rehearsal uses a data read instead of /health because health requests model gateway purposes and the rehearsal network is internal.",
    "sources": [
@@ -6017,8 +6067,8 @@
    "id": "ops-browser-stack",
    "doc": "docs/operations.md",
    "doc_lines": [
-    1898,
-    1900
+    1929,
+    1931
    ],
    "text": "The browser is installed with the stack and removed on rollback through Compose orphan removal.",
    "sources": [
@@ -6042,8 +6092,8 @@
    "id": "ops-fence-uv-version",
    "doc": "docs/operations.md",
    "doc_lines": [
-    930,
-    930
+    961,
+    961
    ],
    "text": "The fence's uv follows pyproject.toml's required-version, and a test keeps them equal.",
    "sources": [
@@ -6074,8 +6124,8 @@
    "id": "ops-deployer-recreate",
    "doc": "docs/operations.md",
    "doc_lines": [
-    920,
-    923
+    951,
+    954
    ],
    "text": "The deployer recreates services on every switch.",
    "sources": [
@@ -6092,8 +6142,8 @@
    "id": "drift-comparison",
    "doc": "docs/operations.md",
    "doc_lines": [
-    198,
-    201
+    227,
+    230
    ],
    "text": "The drift timer checks git-tracked node files hourly after a ten minute boot delay; content is compared by SHA-256, with line inclusion for the two table fragments.",
    "sources": [
@@ -6124,8 +6174,8 @@
    "id": "drift-reporting",
    "doc": "docs/operations.md",
    "doc_lines": [
-    201,
-    205
+    230,
+    234
    ],
    "text": "A drift is reported after two checks, with recovery and retry of failed sends; state is private, a locked volume skips the check, and an unreadable checkout fails the unit, which holds CAP_DAC_READ_SEARCH to traverse its parent.",
    "sources": [
@@ -6163,8 +6213,8 @@
    "id": "ops-inspect-network",
    "doc": "docs/operations.md",
    "doc_lines": [
-    987,
-    991
+    1018,
+    1022
    ],
    "text": "cli-inspect adds homelab-browse to homelab-fence and sets only NO_PROXY and no_proxy to browser; it retains the cli-run mounts, limits and options.",
    "sources": [
@@ -6195,8 +6245,8 @@
    "id": "ops-inspect-caller",
    "doc": "docs/operations.md",
    "doc_lines": [
-    991,
-    992
+    1022,
+    1023
    ],
    "text": "Only uid 21020 is permitted cli-inspect in the permanent caller list.",
    "sources": [

@@ -1,11 +1,12 @@
-# Home Lab container health check: a watched container that stops, goes
-# missing, restarts in a loop or turns unhealthy reaches the phone.
+# Home Lab health check: a watched container that stops or turns unhealthy, a
+# disk that fills up, a timer that stops and an executor login that ends reach
+# the phone.
 # Installed to /etc/systemd/system/homelab-health.service; run by
 # homelab-health.timer every 15 minutes.
 #
-# The script only reads Docker (docker ps -a and docker inspect with fixed
-# formats). Root is needed to connect to the root-owned Docker socket; as the
-# socket's owner it needs no capability, so the bounding set is empty.
+# The script only reads: Docker (docker ps -a and docker inspect with fixed
+# formats), systemctl show, file system sizes and the executor login files.
+# Root connects to the root-owned Docker socket without a capability.
 # A locked volume means no Docker: the script then exits quietly. A unit
 # Condition= is avoided because a skipped run can stop OnUnitActiveSec=.
 
@@ -30,7 +31,9 @@ UMask=0077
 
 # --- Privilege -------------------------------------------------------------
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+# The executor login folders are 0700 and belong to service users; reading
+# them as root needs this one capability (read any file, write none).
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 AmbientCapabilities=
 
 # --- Filesystem ------------------------------------------------------------
