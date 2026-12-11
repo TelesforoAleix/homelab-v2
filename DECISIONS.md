@@ -1283,3 +1283,14 @@ This needs no new launcher mount or fence change.
 `host_files` mapping rejects repeated destinations after collapsing `.` components, so two
 spellings of the same installed command cannot evade the duplicate check. The optional
 extension retains deployer contract version 1; manifests without it keep their behaviour.
+
+**2026-12-11 — A reached weekly limit also moves a run to the next executor.** This replaces
+"without adding another gate" of 2026-11-17. With Codex's week used up and its five-hour
+window open, every choice took Codex, its turn ended at once at the limit, and Claude was
+never tried. Both windows now count with the executor's threshold, and an executor is blocked
+until the latest reset of its reached windows. A wait can thus last days, while Procrastinate
+lets a sleeping job hold its repository's lock against every later or less important one. A
+waiting whole run therefore looks again within the hour and queues behind the others, at no
+higher priority than theirs, rather than sleeping until the reset; `resume_at` keeps the true
+time. Cancelling a run cancels its scheduled job for the same reason. Tickets have no lock and
+keep their schedule.

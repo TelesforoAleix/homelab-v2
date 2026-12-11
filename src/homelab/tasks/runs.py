@@ -234,7 +234,7 @@ def cancel(connection, application: str, run_id: UUID):
         if record["status"] not in ACTIVE:
             if not record["resumable"] and not fresh_resume:
                 return record
-        connection.execute(
+        cancelled = connection.execute(
             """WITH RECURSIVE descendants AS (
                    SELECT id FROM homelab_runs WHERE id = %s
                    UNION SELECT r.id FROM homelab_runs r JOIN descendants d
@@ -246,9 +246,20 @@ def cancel(connection, application: str, run_id: UUID):
                    finished_at = clock_timestamp(), resumable = false
                WHERE id IN (SELECT id FROM descendants)
                  AND (status = 'queued' OR
-                      (id = %s AND (resumable OR %s) AND status <> 'running'))""",
+                      (id = %s AND (resumable OR %s) AND status <> 'running'))
+               RETURNING task_id""",
             (run_id, run_id, run_id, fresh_resume),
-        )
+        ).fetchall()
+        # A scheduled job would hold its repository's lock until its time comes. A ticket job
+        # being claimed is skipped: that claim waits for this transaction, then drops the job.
+        jobs = connection.execute(
+            """SELECT id FROM procrastinate_jobs
+               WHERE status = 'todo' AND (args->>'task_id')::bigint = ANY(%s)
+               FOR UPDATE SKIP LOCKED""",
+            ([task_id for (task_id,) in cancelled],),
+        ).fetchall()
+        for (job_id,) in jobs:
+            connection.execute("SELECT procrastinate_cancel_job_v1(%s, false, false)", (job_id,))
         connection.execute(
             """UPDATE homelab_tasks t SET status = 'failed', reason = r.status_reason,
                    updated_at = clock_timestamp(), finished_at = clock_timestamp()

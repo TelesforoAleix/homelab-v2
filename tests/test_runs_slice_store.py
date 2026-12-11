@@ -110,6 +110,169 @@ def test_limit_during_turn_keeps_session_and_same_executor(enabled):
     assert resumed["harness_started"]
 
 
+def scheduled(database):
+    return database.execute(
+        """SELECT (args->>'task_id')::bigint, scheduled_at FROM procrastinate_jobs
+        WHERE status = 'todo' ORDER BY id"""
+    ).fetchall()
+
+
+def look_now(database):
+    database.execute(
+        "UPDATE procrastinate_jobs SET scheduled_at = now() WHERE scheduled_at IS NOT NULL"
+    )
+
+
+@pytest.fixture
+def weekly_service(enabled, monkeypatch, tmp_path):
+    """Both subscriptions have used their week; `resets` holds the readings' weekly resets."""
+    from homelab.runs import slices as execute
+    from homelab.runs.slice_loop import Service
+    from homelab.runs.usage import Reading
+
+    now = int(time.time())
+    resets = {"codex": now + 54_000, "claude": now + 90_000}
+
+    @contextmanager
+    def database():
+        yield enabled
+
+    def reading(harness):
+        return Reading(14, now - 60, time.time(), 100, resets[harness])
+
+    service = Service(database, tmp_path)
+    monkeypatch.setattr(execute, "codex_usage", lambda *a, **k: reading("codex"))
+    monkeypatch.setattr(service.cache, "read", lambda: reading("claude"))
+    yield service, resets
+    service.close()
+
+
+# The waiting run steps behind the others even when its own priority is higher.
+@pytest.mark.parametrize("priority", [0, 5])
+def test_run_waiting_for_days_looks_hourly_and_lets_the_repository_pass(
+    enabled, weekly_service, priority
+):
+    service, resets = weekly_service
+    run_id = submitted(enabled, priority=priority)
+    reset = datetime.fromtimestamp(resets["codex"], UTC)
+    service.run(slices.claim(enabled))
+    saved = api_runs.read("factory", run_id)
+    assert saved["status_reason"] == "usage_limit" and saved["resume_at"] == reset
+    ((task_id, at),) = scheduled(enabled)
+    assert timedelta(minutes=59) < at - datetime.now(UTC) <= timedelta(hours=1)
+    submitted(enabled, request_id="another", branch="slice/other")
+    look_now(enabled)
+    look = slices.claim(enabled)
+    assert look["id"] == run_id
+    service.run(look)
+    saved = api_runs.read("factory", run_id)
+    assert saved["status"] == "waiting" and saved["resume_at"] == reset
+    assert saved["attempts"] == []
+    jobs = scheduled(enabled)
+    assert len(jobs) == 2 and jobs[-1][0] == task_id
+    assert jobs[-1][1] <= datetime.now(UTC) + timedelta(hours=1)
+    # Even when the waiting run is due again, the other one goes first.
+    look_now(enabled)
+    assert slices.claim(enabled)["request_id"] == "another"
+    assert slices.claim(enabled) is None
+
+
+def test_reset_within_the_hour_is_the_schedule(enabled):
+    submitted(enabled)
+    reset = datetime.now(UTC) + timedelta(minutes=20)
+    slices.defer_usage(enabled, slices.claim(enabled), reset)
+    assert scheduled(enabled) == [(1, reset)]
+
+
+def test_turn_ended_at_weekly_limit_keeps_reset_session_and_executor(
+    enabled, weekly_service, monkeypatch
+):
+    from homelab.runs import launcher
+    from homelab.runs import slices as execute
+    from homelab.runs.usage import Reading
+
+    service, resets = weekly_service
+    run_id = submitted(enabled)
+    blocked, readings = execute.codex_usage, [Reading(14, 0, time.time())]
+    monkeypatch.setattr(
+        execute, "codex_usage", lambda *a, **k: readings.pop() if readings else blocked()
+    )
+    monkeypatch.setattr(launcher, "request", lambda request: None)
+    monkeypatch.setattr(execute, "prepare", lambda *a, **k: "run-" + run_id.hex)
+    turns = []
+
+    def turn(*args, **kwargs):
+        turns.append(1)
+        return execute.waiting_state(time.time() + 3600), "session", [], {}
+
+    monkeypatch.setattr(execute, "execute_turn", turn)
+    service.run(slices.claim(enabled))
+    reset = datetime.fromtimestamp(resets["codex"], UTC)
+    # Claude has room by now; a started run still waits for its own executor.
+    resets["claude"] = 0
+    for copy_kept in (True, True, False):
+        saved = api_runs.read("factory", run_id)
+        assert saved["status"] == "waiting" and saved["status_reason"] == "usage_limit"
+        assert saved["resume_at"] == reset and saved["executor"]["harness"] == "codex"
+        assert saved["resumable"] and len(saved["attempts"]) == len(turns) == 1
+        ((_, at),) = scheduled(enabled)
+        assert at <= datetime.now(UTC) + timedelta(hours=1)
+        if not copy_kept:
+            assert slices.sweep(enabled, now=datetime.now(UTC) + timedelta(days=4)) == 1
+        look_now(enabled)
+        look = slices.claim(enabled)
+        assert look["session_id"] == "session"
+        service.run(look)
+    # A look does not undo what the removal of the copy recorded.
+    saved = api_runs.read("factory", run_id)
+    assert saved["resume_at"] == reset and not saved["resumable"]
+
+
+def test_cancelled_waiting_run_frees_the_repository(enabled):
+    other = submitted(enabled, request_id="other", branch="slice/other")
+    claimed = slices.claim(enabled)
+    slices.begin(enabled, claimed, claimed["executor"])
+    question = {"status": "question", "resumable": True}
+    slices.complete(enabled, claimed, question, "other-session", [], {})
+    waiting = submitted(enabled)
+    claimed = slices.claim(enabled)
+    slices.begin(enabled, claimed, claimed["executor"])
+    result = {
+        "status": "waiting",
+        "status_reason": "usage_limit",
+        "resumable": True,
+        "resume_at": datetime.now(UTC) + timedelta(days=5),
+    }
+    slices.complete(enabled, claimed, result, "session", [], {})
+    message = {"message_id": "one", "text": "Answer"}
+    assert (
+        CLIENT.post(f"/v1/runs/{other}/messages", headers=HEADERS, json=message).status_code == 200
+    )
+    assert slices.claim(enabled) is None
+    response = CLIENT.post(f"/v1/runs/{waiting}/cancel", headers=HEADERS)
+    assert response.json()["status"] == "cancelled"
+    assert scheduled(enabled) == [(1, None)]
+    assert enabled.execute(
+        "SELECT status FROM procrastinate_jobs WHERE (args->>'task_id')::bigint = 2 ORDER BY id"
+    ).fetchall() == [("succeeded",), ("cancelled",)]
+    resumed = slices.claim(enabled)
+    assert resumed["id"] == other and slices.prompt(enabled, resumed) == "Answer"
+
+
+@pytest.mark.parametrize("role", ["slice", "ticket"])
+def test_cancel_also_cancels_the_jobs_of_descendants(enabled, role):
+    run_id = submitted(enabled)
+    claimed = slices.claim(enabled)
+    slices.begin(enabled, claimed, claimed["executor"])
+    slices.complete(enabled, claimed, {"status": "done", "resumable": True}, "session", [], {})
+    child = submitted(enabled, request_id="child", role=role, after=["ticket-1"])
+    submitted(enabled, request_id="unrelated", branch="slice/other", role=role)
+    assert [task for task, _ in scheduled(enabled)] == [2, 3]
+    assert CLIENT.post(f"/v1/runs/{run_id}/cancel", headers=HEADERS).status_code == 200
+    assert api_runs.read("factory", child)["status_reason"] == "predecessor"
+    assert [task for task, _ in scheduled(enabled)] == [3]
+
+
 def test_recover_aborts_job_for_already_failed_run(enabled):
     run_id = submitted(enabled)
     claimed = slices.claim(enabled)

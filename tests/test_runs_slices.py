@@ -25,8 +25,54 @@ def test_usage_selects_in_order_and_waits_for_earliest_reset():
     assert usage.choose(choices, readings.get, now) == (choices[1], None)
     readings["claude"] = usage.Reading(90, now + 300, now, 10, now + 2000)
     assert usage.choose(choices, readings.get, now) == (None, now + 300)
-    readings["claude"] = usage.Reading(100, now - 1, now - 4000, 100, now + 2000)
+    readings["claude"] = usage.Reading(100, now - 1, now - 4000, 89, now + 2000)
     assert usage.choose(choices, readings.get, now) == (choices[1], None)
+
+
+def test_reached_week_moves_the_choice_to_the_next_executor():
+    now, hour = 1_800_000_000, 3600
+    readings = {
+        "codex": usage.Reading(14, now - 60, now, 100, now + 15 * hour),
+        "claude": usage.Reading(20, now + 300, now, 30, now + 48 * hour),
+    }
+    choices = [executor(), executor("claude")]
+    assert usage.choose(choices, readings.get, now) == (choices[1], None)
+    readings["claude"] = usage.Reading(20, now + 300, now, 90, now + 9 * hour)
+    assert usage.choose(choices, readings.get, now) == (None, now + 9 * hour)
+    readings["claude"] = usage.Reading(20, now + 300, now, 90, now + 48 * hour)
+    assert usage.choose(choices, readings.get, now) == (None, now + 15 * hour)
+
+
+@pytest.mark.parametrize("harness,free", [("codex", 98.9), ("claude", 89.9)])
+def test_latest_reset_of_the_reached_windows_blocks_an_executor(harness, free):
+    now = 10_000
+    reached = 99 if harness == "codex" else 90
+
+    def until(five, reset, weekly=None, weekly_reset=None):
+        return usage.blocked_until(
+            harness, usage.Reading(five, reset, now, weekly, weekly_reset), now
+        )
+
+    assert until(free, now + 300) is None
+    assert until(free, now + 300, free, now + 9000) is None
+    assert until(reached, now + 300) == now + 300
+    assert until(reached, now + 300, free, now + 9000) == now + 300
+    assert until(free, now + 300, reached, now + 9000) == now + 9000
+    assert until(reached, now + 300, reached, now + 9000) == now + 9000
+    assert until(reached, now + 300, reached, now + 200) == now + 300
+    # A window whose reset has passed does not block, whichever it is.
+    assert until(reached, now, reached, now) is None
+    assert until(reached, now - 1, reached, now + 9000) == now + 9000
+
+
+def test_wait_without_a_reached_window_is_unchanged():
+    now = 10_000
+    assert usage.wait_until("codex", None, now) == now + 3600
+    assert usage.wait_until("codex", usage.Reading(0, now + 500, now), now) == now + 500
+    assert usage.wait_until("codex", usage.Reading(0, now - 1, now), now) == now + 3600
+    # A stale Claude reading permits nothing, even with room in both windows.
+    stale = usage.Reading(0, now + 500, now - 3600, 0, now + 9000)
+    assert usage.choose([executor("claude")], lambda _: stale, now) == (None, now + 500)
 
 
 def test_claude_requires_recent_reading_and_probe_is_lazy_hourly(tmp_path):
@@ -855,6 +901,50 @@ def test_launcher_unavailable_usage_probe_waits_whole_run(tmp_path, monkeypatch,
         query, params = deferred[0]
         assert "status = 'waiting'" in query and "status_reason = 'usage_limit'" in query
         assert params == (datetime.fromtimestamp(now + 3600, UTC), saved["id"])
+
+
+@pytest.mark.parametrize("harness", ["codex", "claude"])
+def test_turn_ended_at_the_weekly_limit_waits_for_the_weekly_reset(tmp_path, monkeypatch, harness):
+    from contextlib import nullcontext
+
+    from homelab.runs import slice_loop
+
+    now = 1_800_000_000
+    monkeypatch.setattr(slice_loop.time, "time", lambda: now)
+    service = slice_loop.Service(lambda: nullcontext(None), tmp_path)
+    selected = executor(harness)
+    service.table = {"slice": {"light": [selected]}}
+    saved = {
+        "id": "fixture",
+        "session_id": None,
+        "harness_started": False,
+        "request": {"role": "slice", "level": "light"},
+        "executor": selected.selection(),
+        "copy_ready": True,
+        "turn_id": "turn",
+    }
+    readings = [
+        usage.Reading(14, now + 500, now, 50, now + 54_000),
+        usage.Reading(14, now + 500, now, 100, now + 54_000),
+    ]
+    monkeypatch.setattr(slices, "codex_usage", lambda *a, **k: readings.pop(0))
+    monkeypatch.setattr(service.cache, "read", lambda: readings.pop(0))
+    monkeypatch.setattr(slice_loop.store, "begin", lambda *a: None)
+    monkeypatch.setattr(slice_loop.store, "prompt", lambda *a: "goal")
+    completed = []
+    monkeypatch.setattr(slice_loop.store, "complete", lambda *a: completed.append(a))
+    monkeypatch.setattr(
+        slices,
+        "execute_turn",
+        lambda *a, **k: (slices.waiting_state(now + 3600), "session", [], {}),
+    )
+    try:
+        service.run(saved)
+    finally:
+        service.close()
+    result = completed[0][2]
+    assert result["status"] == "waiting" and result["status_reason"] == "usage_limit"
+    assert result["resume_at"] == datetime.fromtimestamp(now + 54_000, UTC)
 
 
 @pytest.mark.parametrize("harness", ["codex", "claude"])

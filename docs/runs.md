@@ -46,8 +46,9 @@ copy that goal. Database triggers synchronize status, attempts and usage changes
 and cursor reads take a transaction lock before locking run/task rows, so revision watermarks
 cannot skip a late commit. Unlinked legacy tasks keep their existing queue behavior.
 
-Queued cancellation records `cancelled_by_client` and cancels descendants; cancellation after
-claim returns `409 not_resumable`. Ticket messages also return `not_resumable` because that path
+Queued cancellation records `cancelled_by_client` and cancels descendants. The scheduled jobs
+of every run it cancels are cancelled in the same transaction, so they free the repository at
+once. Cancellation after claim returns `409 not_resumable`. Ticket messages also return `not_resumable` because that path
 cannot resume a conversation. Slice, cut, review and inspect requests return
 `409 role_not_available` unless `HOMELAB_RUN_ROLES` enables the role (empty by default).
 Read mode for tickets/checks or disabled roles and any supplied `limits` return 409 with
@@ -137,12 +138,9 @@ from the pinned base, and a base-to-tip diff within allowed paths and outside pi
 An authenticated default-branch recheck and the public-repository deny-list scan precede a
 non-force App push. Rewritten remote history fails delivery.
 
-Real executors come from the ordered role/level catalogue; evals use their supplied entry. Codex permits a five-hour window
-below 99%; Claude permits below 90% with a reading less than an hour old, or a passed reset.
-Weekly windows are recorded with the readings. Claude probes are lazy, at most hourly, after
-30 minutes of reading age, with the attempt time persisted even on probe failure. Exhausted
-choices become `waiting:usage_limit` with a scheduled Procrastinate retry at the earliest
-reset; an unknown reading retries in an hour. Once a harness starts, further turns retain its
+Real executors come from the ordered role/level catalogue; evals use their supplied entry. The
+[service section](#runs-service) owns the usage windows, their thresholds, the Claude probe and
+the schedule of a waiting run. Once a harness starts, further turns retain its
 executor and session, including after a usage-limit result, and its copy until retention removes it.
 
 Whole-run records own their state independently of the ticket bridge. Question, escalation,
@@ -418,13 +416,22 @@ role/level list in `config/executors.yaml`; eval marks supply an exact executor 
 |---|---|---|---|
 | `review`, `inspect` | Claude sonnet, then Codex gpt-6.1-sol high | Claude sonnet, then Codex gpt-6.1-sol high | Claude sonnet, then Codex gpt-6.1-sol high |
 
-Claude uses its default effort. Codex's launcher `usage` reading
-permits five-hour usage below 99%. Claude permits below 90% from a reading less than an hour
-old, or after the reset; its short probe is lazy, only when needed, after 30 minutes of age,
-and at most hourly. Weekly windows accompany both readings. Probe attempt times survive a
-restart, including failures. No usable choice means `waiting: usage_limit` with the earliest
-reset as `resume_at` and a scheduled automatic retry. Missing windows fail closed and retry
-in an hour. A turn ending at a usage limit waits for its executor's reset in the same session.
+Claude uses its default effort. The five-hour and the weekly window both count: Codex, read
+through the launcher's `usage` profile, is free while each is below 99%, Claude below 90%. A
+window whose reset has passed does not block, nor does a missing weekly window; a missing
+five-hour window makes the reading unknown. Claude's reading must also be less than an hour
+old, or its five-hour reset passed; its short probe is lazy, only when needed, after 30 minutes
+of age, and at most hourly. Probe attempt times survive a restart, including failures. An
+executor is blocked until the latest reset of its reached windows. No usable choice means
+`waiting: usage_limit`, with the earliest time at which one executor is free as `resume_at`;
+an unknown reading counts as an hour. A turn ending at a usage limit waits for its executor's
+reset in the same session.
+
+A scheduled job holds its repository's lock also while it sleeps. So a waiting whole run looks
+again at `resume_at` or within an hour, whichever comes first. A look that finds no room spends
+no attempt and queues a new job behind the repository's others, at no higher priority than
+theirs, so it holds another run back at most until its next look. Tickets hold no such lock
+and sleep until `resume_at`.
 
 The launcher creates each `run-<uuid>` work/run pair under the existing Factory roots, owned
 by uid 21000; `runs` mounts neither tree. There is no retained mirror. A fixed clone, without

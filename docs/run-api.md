@@ -71,7 +71,7 @@ the branch returns `409 branch_busy`. A predecessor must finish `done`; any othe
 outcome cancels queued descendants with `predecessor`, including descendants submitted later.
 
 `POST /v1/runs/{run_id}/cancel` cancels queued work and its queued descendants without removing
-records. Existing queue jobs are discarded by the normal task claim path. A repeated cancel
+records. Their scheduled queue jobs are cancelled with them. A repeated cancel
 returns the terminal record. The current host protocol cannot interrupt a running writer;
 that request returns `409 not_resumable` and leaves its state honest.
 
@@ -133,9 +133,11 @@ A normal `ticket` write becomes one task on the serial task queue. The runner us
 Slice uses the same order as tickets. Cuts use Claude opus first and Codex gpt-6.1-sol,
 high second at every level; reviews and inspections use Claude sonnet first at every level, with Codex gpt-6.1-sol, high second at every level.
 
-Fallback uses the same subscription windows, unknown-reading policy and Claude probe cache
-as slices. With none usable the run waits `usage_limit`, with `resume_at` set to the earliest
-reset and a Procrastinate retry scheduled for that time. Both harness workers use
+Fallback uses the same [subscription windows](runs.md#runs-service), five-hour and weekly,
+unknown-reading policy and Claude probe cache as slices. With none usable the run waits
+`usage_limit`, with `resume_at` set to the earliest time at which an executor is free and a
+Procrastinate retry scheduled for that time; a whole run also looks again every hour until
+then. Both harness workers use
 `slices.command` through the launcher's `cli-run` profile. Tickets keep the fresh clone,
 pinned paths, allowed files, check, commit step and push. A failed check gets one retry in a
 fresh clone with its output as feedback, then escalates. Other failures do not advance the

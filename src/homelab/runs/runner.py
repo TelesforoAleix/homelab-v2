@@ -612,7 +612,7 @@ def work(task):
                 now = time.time()
                 readings.pop(executor.harness, None)
                 current = read(executor.harness)
-                reset = current.reset if current and current.reset > now else now + 3600
+                reset = usage.wait_until(executor.harness, current, now)
                 readings[executor.harness] = usage.Reading(100, reset, now)
                 continue
             if ended in RETRIES and not check_retried:

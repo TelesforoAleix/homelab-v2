@@ -14,12 +14,25 @@ from homelab.tasks.store import JOB, RunError
 app = procrastinate.App(connector=procrastinate.PsycopgConnector())
 
 
-def enqueue(connection, task_id, repository, priority, *, at=None):
+def enqueue(connection, task_id, repository, priority, *, until=None):
+    """Queue a turn now, or the next look of a run that waits `until` its usage reset.
+
+    A scheduled job holds the repository lock against every later or less important job. So a
+    waiting run looks again within the hour, each time with a job behind those already queued.
+    """
+    at, lock = None, "runs:" + repository
+    if until is not None:
+        at = min(until, datetime.now(UTC) + timedelta(hours=1))
+        (priority,) = connection.execute(
+            """SELECT least(%s, min(priority)) FROM procrastinate_jobs
+            WHERE lock = %s AND status = 'todo'""",
+            (priority, lock),
+        ).fetchone()
     return app.configure_task(
         JOB,
         connection=connection,
         queue=runs.HARNESS_QUEUE,
-        lock="runs:" + repository,
+        lock=lock,
         priority=priority,
         schedule_at=at,
     ).defer(task_id=task_id)
@@ -121,7 +134,8 @@ def defer_usage(connection, saved, reset):
         runs.lock(connection)
         connection.execute(
             """UPDATE homelab_runs SET status = 'waiting', status_reason = 'usage_limit',
-            resume_at = %s, resumable = (session_id IS NOT NULL AND NOT EXISTS
+            resume_at = %s, resumable = (session_id IS NOT NULL AND work_id IS NOT NULL
+                AND NOT EXISTS
                 (SELECT 1 FROM homelab_run_messages
                  WHERE run_id = homelab_runs.id AND NOT consumed))
             WHERE id = %s""",
@@ -133,7 +147,7 @@ def defer_usage(connection, saved, reset):
             saved["task_id"],
             saved["request"]["repository"],
             saved["request"]["priority"],
-            at=reset,
+            until=reset,
         )
 
 
@@ -208,7 +222,7 @@ def complete(connection, saved, result, session, commits, metrics):
                 saved["task_id"],
                 saved["request"]["repository"],
                 saved["request"]["priority"],
-                at=result["resume_at"],
+                until=result["resume_at"],
             )
         elif status == "done":
             release(connection, saved["task_id"])
