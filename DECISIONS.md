@@ -1307,3 +1307,17 @@ the boot. A failed timer service is reported only when it has no `OnFailure=`, w
 alerts. The unit gains `CAP_DAC_READ_SEARCH` because the login folders are `0700` and owned by
 service users; the script takes only the refresh token's presence and Claude's end time from
 them, and states no other value in messages, state or logs.
+
+**2026-12-11 — A watcher outside the node reports a silent node.** Every alert started on the
+node, so a node that is off, offline, locked after a restart, without a working bot token or
+with a stopped check told nobody. The check now ends, only when all four parts ran and every
+message was delivered, with one GET to the owner's check at a hosted heartbeat service, which
+alerts after 20 minutes of silence. A reported problem does not stop the signal; the node is
+still alive. The address is a secret, so the owner types it into a node-only `0600` file and
+the script never logs or stores it, and a failed signal is logged by error class and does not
+fail the unit, since the outside service is the one to report the silence. The timer moves from
+15 to 10 minutes so that a signal fits the period; a failure still needs two checks and so
+arrives within 20 minutes. This corrects the entry of 2026-12-11 on disks, timers and logins:
+it says every run failed for days with no message. In fact the Claude login had ended around
+2026-12-06, no Claude run was tried until 2026-12-10, and then every run failed within seconds
+until the owner logged in again; the messages named the waiting work, not the login.

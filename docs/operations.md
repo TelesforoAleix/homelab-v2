@@ -154,7 +154,7 @@ sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-dump node/usr/l
 
 ## Health alerts
 
-`homelab-health.timer` runs `homelab-health.service` five minutes after boot and every 15
+`homelab-health.timer` runs `homelab-health.service` five minutes after boot and every 10
 minutes. The check only reads: Docker, `systemctl show`, file system sizes and the two executor
 login files. It reports, once two checks in a row see a problem, in one plain message per
 check; when a reported problem is gone, one recovery message follows. Four parts run one after
@@ -192,6 +192,43 @@ time is the first check that saw the problem. The unit holds `CAP_DAC_READ_SEARC
 login folders are `0700` and belong to service users. With the data volume locked the check
 does nothing.
 
+**The outside watcher.** Every alert above starts on the node, so a node that is off, offline,
+without a working bot token, waiting for the passphrase after a restart, or with a stopped
+check tells nobody. The last step of a complete check therefore sends one request to a check at
+a hosted heartbeat service. The check is complete when all four parts ran and every message
+was delivered; a reported open problem does not stop it. None is sent after a failed part or
+send, or with the data volume locked. The service alerts the owner through its own channels
+when no signal has come for 20 minutes: **an alert from the outside watcher means the node
+has not completed a check for 20 minutes**: it is off, offline, locked, or its check is
+failing or stopped; look at the node, not at Telegram. The interval is 10 minutes so that a
+signal fits the period. Two checks in a row still decide, so a failure arrives within 20
+minutes.
+
+The address of the check is a secret: whoever has it can report the node alive. It stands
+alone, on one line, in `/etc/homelab-health/heartbeat-url` (`root:root` `0600`, node-only,
+never committed). The script accepts one `https://` address without spaces, up to 300
+characters; without the file it sends nothing and logs `homelab-health: no heartbeat address`,
+and a file it cannot accept gives `homelab-health: heartbeat address refused`. The request is a
+GET with the user agent `homelab-health`, 10 seconds, at most two attempts, no redirect
+followed; any answer from 200 to 299 is success. A failure logs
+`homelab-health: heartbeat failed: <error class>` and does not fail the unit, because the
+outside service is then the one to report the silence. No state is kept about the signal and
+nothing about it goes to Telegram.
+
+To create the check, make a check at healthchecks.io with a period of 10 minutes and a grace
+time of 10 minutes, and connect the channels the owner wants. The owner types its address on
+the node:
+
+```bash
+cd /etc/homelab-health
+sudo sh -c 'umask 77; cat > heartbeat-url'
+```
+
+then pastes the address, Enter, Ctrl-D. To test, run `sudo systemctl stop homelab-health.timer`,
+wait 25 minutes for the alert, then `sudo systemctl start homelab-health.timer`. To roll back,
+remove `/etc/homelab-health/heartbeat-url` and pause the check at the service; install the
+previous script and timer from git to return to a 15-minute interval.
+
 Install the script, the watch list, the checks list and the two units as in step 6 of
 [Rebuilding the node](#rebuilding-the-node), after showing each diff, then:
 
@@ -204,7 +241,7 @@ systemctl status homelab-health.service --no-pager
 sudo systemd-analyze security homelab-health.service --no-pager
 ```
 
-To test a container, stop a watched one and expect one message within 30 minutes; start it and
+To test a container, stop a watched one and expect one message within 20 minutes; start it and
 expect the recovery message at the next check. Start the service by hand to shorten the wait;
 two starts in a row count as two checks. To test a disk, timer or login, put a limit that is
 sure to be crossed (a disk at `100`, a timer at `0`, a login at `3650`) in
@@ -596,7 +633,10 @@ SSH accounts work through Tailscale.
 
    Recreate the node-only `/etc/homelab-health/watch.local.json` for the private applications
    and, for their timers, `/etc/homelab-health/checks.local.json`
-   (see [Health alerts](#health-alerts)); without them they are not watched.
+   (see [Health alerts](#health-alerts)); without them they are not watched. Also node-only:
+   `/etc/homelab-health/heartbeat-url`, the address of the outside watcher's check
+   (`root:root` `0600`), typed by the owner as that section shows; without it the node is not
+   watched from outside.
 
    `--generators=yes` supplies the mount unit from fstab during verification. Vendor units
    may warn about removed directives; resolve failures in the recorded units before proceeding.

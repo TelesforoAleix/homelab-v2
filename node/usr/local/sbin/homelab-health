@@ -1,12 +1,15 @@
 #!/usr/bin/python3 -I
 """Report stopped containers, full disks, stalled timers and ending executor logins.
 
-Run by homelab-health.service every 15 minutes. It only reads: `docker ps -a` and
+Run by homelab-health.service every 10 minutes. It only reads: `docker ps -a` and
 `docker inspect`, `systemctl show`, file system sizes and the two executor login files.
 From a login file it takes only whether a refresh token exists and, for Claude, its end
 time; nothing else is stored, sent or logged.
 A problem is sent through homelab-notify.sh when two checks in a row see it, once; when
 a sent problem is gone, one recovery message follows. Logs carry counts only.
+A check that ends with success, all four parts run and every message delivered, ends by
+asking the private address in /etc/homelab-health/heartbeat-url, which tells an outside
+watcher that the node is alive. The address is never logged, sent or stored elsewhere.
 """
 
 import json
@@ -15,6 +18,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -26,6 +31,8 @@ LOGINS = {
     "claude": Path("/srv/factory/logins/claude/.credentials.json"),
     "codex": Path("/srv/factory/logins/codex/auth.json"),
 }
+HEARTBEAT = Path("/etc/homelab-health/heartbeat-url")
+HEARTBEAT_MAX = 300
 HYSTERESIS = 5
 STATE = Path("/var/lib/homelab-health/state.json")
 VOLUME = "/srv/homelab"
@@ -311,6 +318,52 @@ def save_state(open_problems: dict[str, dict]) -> None:
         raise
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def heartbeat_address() -> str | None:
+    try:
+        text = HEARTBEAT.read_text()
+    except FileNotFoundError:
+        print("homelab-health: no heartbeat address", file=sys.stderr)
+        return None
+    except (OSError, ValueError):
+        text = ""
+    address = text.removesuffix("\n")
+    if (
+        not address.startswith("https://")
+        or len(address) > HEARTBEAT_MAX
+        or len(address.split()) != 1
+        or address != address.strip()
+        or len(address) == len("https://")
+    ):
+        print("homelab-health: heartbeat address refused", file=sys.stderr)
+        return None
+    return address
+
+
+def signal_alive() -> None:
+    address = heartbeat_address()
+    if address is None:
+        return
+    request = urllib.request.Request(address, headers={"User-Agent": "homelab-health"})
+    error: Exception | None = None
+    for _ in range(2):
+        try:
+            with OPENER.open(request, timeout=10) as response:
+                if 200 <= response.status <= 299:
+                    return
+                error = RuntimeError("status")
+        except Exception as caught:  # noqa: BLE001 - only the class is logged
+            error = caught
+    print(f"homelab-health: heartbeat failed: {error.__class__.__name__}", file=sys.stderr)
+
+
 def send(text: str) -> bool:
     try:
         result = subprocess.run([NOTIFY, text], timeout=180, check=False)
@@ -381,7 +434,10 @@ def check(now: datetime | None = None) -> int:
         + ("" if delivered or not lines else ", send failed"),
         file=sys.stderr,
     )
-    return 0 if (delivered or not lines) and not failed else 1
+    complete = (delivered or not lines) and not failed
+    if complete:
+        signal_alive()
+    return 0 if complete else 1
 
 
 def main() -> int:

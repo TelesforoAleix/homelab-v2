@@ -1,15 +1,15 @@
-# Home Lab container health check, every 15 minutes.
+# Home Lab container health check, every 10 minutes.
 # Installed to /etc/systemd/system/homelab-health.timer.
 # Two checks in a row must see a problem before it is sent, so a deploy
-# (about a minute) does not alert and a real failure arrives within 30 minutes.
+# (about a minute) does not alert and a real failure arrives within 20 minutes.
 
 [Unit]
-Description=Home Lab container health check every 15 minutes
+Description=Home Lab container health check every 10 minutes
 Documentation=https://github.com/TelesforoAleix/homelab-v2
 
 [Timer]
 OnBootSec=5min
-OnUnitActiveSec=15min
+OnUnitActiveSec=10min
 Unit=homelab-health.service
 
 [Install]

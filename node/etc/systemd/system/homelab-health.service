@@ -2,7 +2,7 @@
 # disk that fills up, a timer that stops and an executor login that ends reach
 # the phone.
 # Installed to /etc/systemd/system/homelab-health.service; run by
-# homelab-health.timer every 15 minutes.
+# homelab-health.timer every 10 minutes.
 #
 # The script only reads: Docker (docker ps -a and docker inspect with fixed
 # formats), systemctl show, file system sizes and the executor login files.
@@ -58,7 +58,7 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 
 # --- Network ---------------------------------------------------------------
-# AF_UNIX for the Docker socket; AF_INET/AF_INET6 for the Telegram send.
+# AF_UNIX for the Docker socket; AF_INET/AF_INET6 for the Telegram send and the heartbeat.
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 # --- System calls ----------------------------------------------------------

@@ -592,3 +592,202 @@ def test_watch_list_matches_defined_services(project, path, format):
         ),
     ]
     assert not messages, "\n".join(messages)
+
+
+ADDRESS = "https://heartbeat.invalid/ping/0a1b2c3d-secret"
+
+
+class FakeResponse:
+    def __init__(self, status):
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class FakeOpener:
+    """Answers each attempt with the next item: a status code or an exception."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.requests = []
+        self.timeouts = []
+
+    def open(self, request, timeout=None):
+        self.requests.append(request)
+        self.timeouts.append(timeout)
+        answer = self.answers.pop(0) if self.answers else 200
+        if isinstance(answer, BaseException):
+            raise answer
+        return FakeResponse(answer)
+
+
+@pytest.fixture
+def beat(node, monkeypatch):
+    node.heartbeat = node.tmp / "heartbeat-url"
+    node.heartbeat.write_text(ADDRESS + "\n")
+    monkeypatch.setattr(node.health, "HEARTBEAT", node.heartbeat)
+    node.opener = FakeOpener()
+    monkeypatch.setattr(node.health, "OPENER", node.opener)
+    return node
+
+
+def assert_address_nowhere(node, capsys):
+    seen = capsys.readouterr()
+    assert ADDRESS not in seen.out + seen.err
+    assert "0a1b2c3d" not in seen.out + seen.err
+    for name in ("sent", "attempts", "state/state.json"):
+        path = node.tmp / name
+        if path.exists():
+            assert "0a1b2c3d" not in path.read_text()
+
+
+def test_signal_after_a_clean_check(beat, capsys):
+    assert beat.run() == 0
+    [request] = beat.opener.requests
+    assert request.full_url == ADDRESS
+    assert request.get_method() == "GET"
+    assert request.headers == {"User-agent": "homelab-health"}
+    assert beat.opener.timeouts == [10]
+    assert_address_nowhere(beat, capsys)
+
+
+def test_signal_with_a_reported_problem_and_after_recovery(beat, capsys):
+    beat.set("homelab", "api", "exited")
+    twice(beat)
+    assert len(beat.sent()) == 1
+    assert len(beat.opener.requests) == 2
+    beat.set("homelab", "api", "running", "healthy")
+    assert beat.run() == 0
+    assert len(beat.opener.requests) == 3
+    assert_address_nowhere(beat, capsys)
+
+
+def test_no_signal_when_a_part_failed(beat, capsys):
+    (beat.tmp / "checks.json").write_text("{")
+    assert beat.run() == 1
+    assert beat.opener.requests == []
+    assert_address_nowhere(beat, capsys)
+
+
+def test_no_signal_when_a_message_could_not_be_sent(beat, capsys):
+    beat.set("homelab", "api", "exited")
+    beat.send_ok = False
+    beat.run()
+    beat.opener.requests.clear()
+    assert beat.run() == 1
+    assert beat.opener.requests == []
+    assert_address_nowhere(beat, capsys)
+
+
+def test_no_signal_when_the_volume_is_locked(beat, monkeypatch, capsys):
+    beat.unmounted.add(beat.health.VOLUME)
+    assert beat.health.main() == 0
+    assert beat.opener.requests == []
+    assert_address_nowhere(beat, capsys)
+
+
+def test_missing_address_file_sends_nothing_and_says_so(beat, capsys):
+    beat.heartbeat.unlink()
+    assert beat.run() == 0
+    assert beat.opener.requests == []
+    assert "homelab-health: no heartbeat address" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "http://heartbeat.invalid/x\n",
+        ADDRESS + "\n" + ADDRESS + "\n",
+        ADDRESS + " x\n",
+        " " + ADDRESS + "\n",
+        "",
+        "\n",
+        "https://heartbeat.invalid/" + "a" * 300 + "\n",
+        "https://",
+    ],
+)
+def test_a_malformed_address_file_is_refused(beat, capsys, content):
+    beat.heartbeat.write_text(content)
+    assert beat.run() == 0
+    assert beat.opener.requests == []
+    seen = capsys.readouterr().err
+    assert "homelab-health: heartbeat address refused" in seen
+    assert "heartbeat.invalid" not in seen
+
+
+def test_an_address_of_300_characters_is_accepted(beat):
+    address = "https://heartbeat.invalid/" + "a" * (300 - len("https://heartbeat.invalid/"))
+    beat.heartbeat.write_text(address)
+    beat.run()
+    assert [r.full_url for r in beat.opener.requests] == [address]
+
+
+def test_an_unreadable_address_file_is_refused(beat, capsys):
+    beat.heartbeat.unlink()
+    beat.heartbeat.mkdir()
+    assert beat.run() == 0
+    assert "homelab-health: heartbeat address refused" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("answer", [404, 500, 301, TimeoutError(ADDRESS), OSError(ADDRESS)])
+def test_a_failed_signal_logs_the_class_and_keeps_the_unit_green(beat, capsys, answer):
+    import urllib.error
+
+    if isinstance(answer, int):
+        answer = urllib.error.HTTPError(ADDRESS, answer, ADDRESS, {}, None)
+    beat.opener.answers = [answer, answer]
+    assert beat.run() == 0
+    assert len(beat.opener.requests) == 2
+    err = capsys.readouterr().err
+    assert f"homelab-health: heartbeat failed: {answer.__class__.__name__}" in err
+    assert "heartbeat.invalid" not in err
+
+
+def test_a_failed_first_attempt_is_followed_by_a_second(beat, capsys):
+    beat.opener.answers = [TimeoutError(), 204]
+    assert beat.run() == 0
+    assert len(beat.opener.requests) == 2
+    assert "heartbeat failed" not in capsys.readouterr().err
+
+
+def test_a_status_outside_200_to_299_is_a_failure(beat, capsys):
+    beat.opener.answers = [199, 300]
+    assert beat.run() == 0
+    assert len(beat.opener.requests) == 2
+    assert "heartbeat failed" in capsys.readouterr().err
+
+
+def test_the_real_opener_does_not_follow_a_redirect(monkeypatch):
+    for name in ("http_proxy", "HTTP_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    import http.server
+    import threading
+    import urllib.error
+
+    hits = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as caught:
+            load().OPENER.open(f"http://127.0.0.1:{server.server_port}/ping", timeout=10)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert caught.value.code == 302
+    assert hits == ["/ping"]
