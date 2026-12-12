@@ -115,11 +115,7 @@ CREATE TABLE IF NOT EXISTS homelab_runs (
     predecessors uuid[] NOT NULL DEFAULT '{}',
     status text NOT NULL DEFAULT 'queued' CHECK (status IN
         ('queued', 'running', 'done', 'question', 'waiting', 'escalated', 'failed', 'cancelled')),
-    status_reason text CHECK (status_reason IN
-        ('usage_limit', 'client_step', 'executor_gave_up', 'check_failed', 'review_rejected',
-         'limit_requests', 'limit_minutes', 'limit_usd', 'no_progress', 'provider_lost',
-         'outside_allowed_files', 'sandbox_error', 'push_refused', 'interrupted',
-         'no_executor_available', 'predecessor', 'cancelled_by_client', 'role_not_available')),
+    status_reason text,
     resume_at timestamptz,
     final_message text,
     commits text[] NOT NULL DEFAULT '{}',
@@ -130,10 +126,19 @@ CREATE TABLE IF NOT EXISTS homelab_runs (
     finished_at timestamptz,
     UNIQUE (application, request_id)
 );
+-- Replace the old check in place; schema application never rewrites existing run rows.
+ALTER TABLE homelab_runs DROP CONSTRAINT IF EXISTS homelab_runs_status_reason_check;
+ALTER TABLE homelab_runs
+    ADD CONSTRAINT homelab_runs_status_reason_check CHECK (status_reason IN
+        ('usage_limit', 'client_step', 'executor_gave_up', 'check_failed', 'review_rejected',
+         'limit_requests', 'limit_minutes', 'limit_usd', 'no_progress', 'provider_lost',
+         'outside_allowed_files', 'sandbox_error', 'push_refused', 'interrupted',
+         'no_executor_available', 'predecessor', 'cancelled_by_client', 'role_not_available', 'closed_by_client'));
 CREATE INDEX IF NOT EXISTS homelab_runs_changes ON homelab_runs(application, revision);
 CREATE INDEX IF NOT EXISTS homelab_runs_predecessors ON homelab_runs USING gin(predecessors);
 
 -- Expand only; the task bridge still handles tickets and evals unchanged.
+ALTER TABLE homelab_runs ADD COLUMN IF NOT EXISTS status_detail text;
 ALTER TABLE homelab_runs ADD COLUMN IF NOT EXISTS resumable boolean NOT NULL DEFAULT false;
 ALTER TABLE homelab_runs ADD COLUMN IF NOT EXISTS session_id text;
 ALTER TABLE homelab_runs ADD COLUMN IF NOT EXISTS work_id text;
@@ -154,6 +159,9 @@ CREATE TABLE IF NOT EXISTS homelab_run_messages (
 CREATE OR REPLACE FUNCTION homelab_run_touch() RETURNS trigger AS $$
 BEGIN
     PERFORM pg_advisory_xact_lock(157441, 1);
+    IF NEW.status_reason IS DISTINCT FROM 'push_refused' THEN
+        NEW.status_detail = NULL;
+    END IF;
     NEW.revision = nextval('homelab_run_revision');
     NEW.updated_at = clock_timestamp();
     RETURN NEW;

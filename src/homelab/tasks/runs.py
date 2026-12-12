@@ -127,6 +127,7 @@ def create(
         active = connection.execute(
             """SELECT id FROM homelab_runs WHERE application = %s
                AND request->>'repository' = %s AND request->>'branch' = %s
+               AND status_reason IS DISTINCT FROM 'closed_by_client'
                AND (status IN ('queued', 'running', 'question', 'waiting')
                     OR (status = 'escalated' AND
                         (resumable OR session_id IS NOT NULL)))""",
@@ -148,7 +149,9 @@ def create(
         request = request_document(body)
         del request["work"]["goal"]
         cancelled = any(
-            p["status"] not in ACTIVE | {"done"} and not p["resumable"] for p in predecessors
+            (p["status"] not in ACTIVE | {"done"} and not p["resumable"])
+            or (p["status_reason"] == "closed_by_client" and p["status"] != "done")
+            for p in predecessors
         )
         usable = available(body, executor)
         status = "cancelled" if cancelled else "queued" if usable else "failed"
@@ -226,6 +229,8 @@ def cancel(connection, application: str, run_id: UUID):
             # Today's host protocol has no interrupt operation. Never report a live
             # writer as cancelled while it could still push.
             raise RunError(409, "not_resumable")
+        if record["status_reason"] == "closed_by_client":
+            return record
         fresh_resume = (
             record["session_id"] is not None
             and record["work_id"] is None
@@ -234,22 +239,40 @@ def cancel(connection, application: str, run_id: UUID):
         if record["status"] not in ACTIVE:
             if not record["resumable"] and not fresh_resume:
                 return record
+        closed = record["status"] in {"done", "question", "escalated", "waiting"} and (
+            record["status_reason"] != "usage_limit"
+        )
         cancelled = connection.execute(
             """WITH RECURSIVE descendants AS (
                    SELECT id FROM homelab_runs WHERE id = %s
                    UNION SELECT r.id FROM homelab_runs r JOIN descendants d
                        ON d.id = ANY(r.predecessors)
                )
-               UPDATE homelab_runs SET status = 'cancelled',
-                   status_reason = CASE WHEN id = %s THEN 'cancelled_by_client'
+               UPDATE homelab_runs SET status = CASE WHEN id = %s AND %s THEN status
+                                                         ELSE 'cancelled' END,
+                   status_reason = CASE WHEN id = %s AND %s THEN 'closed_by_client'
+                                        WHEN id = %s THEN 'cancelled_by_client'
                                         ELSE 'predecessor' END,
-                   finished_at = clock_timestamp(), resumable = false
+                   finished_at = CASE WHEN id = %s AND %s THEN finished_at
+                                      ELSE clock_timestamp() END, resumable = false
                WHERE id IN (SELECT id FROM descendants)
                  AND (status = 'queued' OR
                       (id = %s AND (resumable OR %s) AND status <> 'running') OR
                       (id = %s AND status = 'waiting' AND status_reason = 'usage_limit'))
                RETURNING task_id""",
-            (run_id, run_id, run_id, fresh_resume, run_id),
+            (
+                run_id,
+                run_id,
+                closed,
+                run_id,
+                closed,
+                run_id,
+                run_id,
+                closed,
+                run_id,
+                fresh_resume,
+                run_id,
+            ),
         ).fetchall()
         # A scheduled job would hold its repository's lock until its time comes. A ticket job
         # being claimed is skipped: that claim waits for this transaction, then drops the job.
@@ -281,3 +304,20 @@ def claimed_goal(connection, task_id: int) -> str | None:
     if request["assets"]:
         goal += "\n\nSupplied assets (JSON):\n" + json.dumps(request["assets"], ensure_ascii=False)
     return goal
+
+
+def complete(connection, saved, result, session, commits, metrics):
+    """Commit the whole-run outcome and its delivery check detail together."""
+    from homelab.tasks import slices
+
+    with connection.transaction():
+        slices.complete(connection, saved, result, session, commits, metrics)
+        connection.execute(
+            "UPDATE homelab_runs SET status_detail = %s WHERE id = %s",
+            (
+                result.get("status_detail")
+                if result.get("status_reason") == "push_refused"
+                else None,
+                saved["id"],
+            ),
+        )

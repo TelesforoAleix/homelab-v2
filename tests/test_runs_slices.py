@@ -323,7 +323,10 @@ def test_contract_sized_prompts_use_descriptor_without_entering_request(
     assert result["status"] == "done"
 
 
-def test_failed_delivery_keeps_measured_turn_usage(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "reason, detail", [("outside_allowed_files", None), ("push_refused", "private_content")]
+)
+def test_failed_delivery_keeps_measured_turn_usage(tmp_path, monkeypatch, reason, detail):
     def capture(request, out, err, seconds, **kwargs):
         out.write_text(
             json.dumps(
@@ -340,7 +343,7 @@ def test_failed_delivery_keeps_measured_turn_usage(tmp_path, monkeypatch):
         return 0, "exited"
 
     def refuse(*args, **kwargs):
-        raise slices.Refused("outside_allowed_files")
+        raise slices.Refused(reason, detail=detail)
 
     monkeypatch.setattr(slices.launcher, "capture", capture)
     monkeypatch.setattr(slices, "deliver", refuse)
@@ -351,7 +354,8 @@ def test_failed_delivery_keeps_measured_turn_usage(tmp_path, monkeypatch):
         "session_id": None,
     }
     result, session, commits, metrics = slices.execute_turn(record, "Goal", tmp_path, "turn")
-    assert result["status"] == "failed" and result["status_reason"] == "outside_allowed_files"
+    assert result["status"] == "failed" and result["status_reason"] == reason
+    assert result.get("status_detail") == detail
     assert metrics["fresh"] == 10 and metrics["usd"] == 0.02
     assert session == "session" and not commits
 
@@ -513,7 +517,7 @@ def test_launcher_failure_fails_only_current_run(tmp_path, monkeypatch, stage, e
     monkeypatch.setattr(slice_loop.store, "prompt", lambda *a: "prompt")
     monkeypatch.setattr(slice_loop.store, "prepared", lambda *a, **kw: None)
     monkeypatch.setattr(
-        slice_loop.store, "complete", lambda conn, saved, result, *a: completed.append(result)
+        slice_loop.records, "complete", lambda conn, saved, result, *a: completed.append(result)
     )
     monkeypatch.setattr(slice_loop.store, "sweep", lambda *a, **kw: None)
     monkeypatch.setattr(launcher, "request", lambda *a, **kw: None)
@@ -771,8 +775,9 @@ def test_whole_slice_delivery_still_validates_and_honors_cancellation(
         monkeypatch.setattr(slices.launcher, "capture", failed_export)
     with pytest.raises(
         slices.Refused, match="^interrupted$" if fault == "cancelled" else "^push_refused$"
-    ):
+    ) as error:
         slices.deliver(case.record, tmp_path, cancelled=lambda: fault == "cancelled")
+    assert error.value.detail == (None if fault == "cancelled" else "git_failed")
     assert case.pushes == []
     assert not list(tmp_path.glob("verify-*"))
 
@@ -817,7 +822,7 @@ def test_usage_probe_refusal_fails_whole_run(tmp_path, monkeypatch, caplog, afte
     monkeypatch.setattr(slice_loop.store, "prompt", lambda *a: "goal")
     monkeypatch.setattr(slice_loop.store, "defer_usage", lambda *a: pytest.fail("deferred"))
     completed = []
-    monkeypatch.setattr(slice_loop.store, "complete", lambda *a: completed.append(a))
+    monkeypatch.setattr(slice_loop.records, "complete", lambda *a: completed.append(a))
     monkeypatch.setattr(slice_loop.store, "sweep", lambda *a, **k: None)
     monkeypatch.setattr(
         slices, "execute_turn", lambda *a, **k: (slices.waiting_state(20000), "session", [], {})
@@ -884,7 +889,7 @@ def test_launcher_unavailable_usage_probe_waits_whole_run(tmp_path, monkeypatch,
     monkeypatch.setattr(slice_loop.store.runs, "lock", lambda *a: None)
     monkeypatch.setattr(slice_loop.store, "finish_job", lambda *a: None)
     monkeypatch.setattr(slice_loop.store, "enqueue", lambda *a, **k: None)
-    monkeypatch.setattr(slice_loop.store, "complete", lambda *a: completed.append(a))
+    monkeypatch.setattr(slice_loop.records, "complete", lambda *a: completed.append(a))
     monkeypatch.setattr(slices, "execute_turn", turn)
     try:
         service.run(saved)
@@ -932,7 +937,7 @@ def test_turn_ended_at_the_weekly_limit_waits_for_the_weekly_reset(tmp_path, mon
     monkeypatch.setattr(slice_loop.store, "begin", lambda *a: None)
     monkeypatch.setattr(slice_loop.store, "prompt", lambda *a: "goal")
     completed = []
-    monkeypatch.setattr(slice_loop.store, "complete", lambda *a: completed.append(a))
+    monkeypatch.setattr(slice_loop.records, "complete", lambda *a: completed.append(a))
     monkeypatch.setattr(
         slices,
         "execute_turn",

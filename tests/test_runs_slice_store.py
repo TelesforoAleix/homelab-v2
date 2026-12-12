@@ -677,7 +677,8 @@ def test_cancel_after_copy_removed_disables_fresh_resume(enabled, monkeypatch, s
     monkeypatch.setattr(launcher, "request", lambda request: None)
     assert slices.sweep(enabled, now=datetime.now(UTC) + timedelta(days=4)) == 1
     response = CLIENT.post(f"/v1/runs/{run_id}/cancel", headers=HEADERS)
-    assert response.status_code == 200 and response.json()["status"] == "cancelled"
+    assert response.status_code == 200 and response.json()["status"] == state
+    assert response.json()["status_reason"] == "closed_by_client"
     message = {"message_id": "after-cancel", "text": "Continue"}
     assert (
         CLIENT.post(f"/v1/runs/{run_id}/messages", headers=HEADERS, json=message).status_code == 409
@@ -866,3 +867,51 @@ def test_attempt_skills_opened_stored_and_returned(enabled, opened):
     )
     response = CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS)
     assert response.json()["attempts"][0]["skills_opened"] == opened
+
+
+@pytest.mark.parametrize("stage", ["prepare", "delivery"])
+def test_service_stores_fixed_push_detail(enabled, monkeypatch, tmp_path, stage):
+    from homelab.runs import slice_loop
+    from homelab.runs import slices as execute
+
+    run_id = submitted(enabled)
+    monkeypatch.setattr(slice_loop.usage, "choose", lambda choices, *a: (choices[0], 0))
+    monkeypatch.setattr(execute.launcher, "request", lambda *a: None)
+
+    def prepare(*a, **kw):
+        if stage == "prepare":
+            raise execute.Refused("push_refused", detail="default_branch")
+        return "run-" + run_id.hex
+
+    monkeypatch.setattr(execute, "prepare", prepare)
+    monkeypatch.setattr(
+        execute,
+        "execute_turn",
+        lambda *a, **kw: (
+            {
+                "status": "failed",
+                "status_reason": "push_refused",
+                "status_detail": "github_rejected",
+            },
+            "session",
+            [],
+            {},
+        ),
+    )
+
+    @contextmanager
+    def database():
+        yield enabled
+
+    service = slice_loop.Service(database, tmp_path)
+    try:
+        service.run(slices.claim(enabled))
+        result = api_runs.read("factory", run_id)
+        assert result["status_reason"] == "push_refused"
+        assert result["status_detail"] == (
+            "default_branch" if stage == "prepare" else "github_rejected"
+        )
+        listed = CLIENT.get("/v1/runs", headers=HEADERS).json()["runs"]
+        assert listed[0]["status_detail"] == result["status_detail"]
+    finally:
+        service.close()

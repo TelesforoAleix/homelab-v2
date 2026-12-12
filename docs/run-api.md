@@ -70,10 +70,14 @@ ancestors count as part of the same chain for branch exclusion. An unrelated act
 the branch returns `409 branch_busy`. A predecessor must finish `done`; any other terminal
 outcome cancels queued descendants with `predecessor`, including descendants submitted later.
 
-`POST /v1/runs/{run_id}/cancel` cancels queued work, and any run that waits at a usage
-limit, with its queued descendants and without removing records. Their scheduled queue jobs
-are cancelled with them. A repeated cancel returns the terminal record. The current host protocol cannot interrupt a running writer;
-that request returns `409 not_resumable` and leaves its state honest.
+`POST /v1/runs/{run_id}/cancel` closes a resumable finished conversation (`done`, `question`,
+`escalated` or a client-step `waiting`), including after its copy was removed. It keeps its
+status, final message and finish time, sets `resumable: false` and
+`status_reason: closed_by_client`, and prevents further messages from resuming it.
+Queued work, usage-limit waits and queued descendants are still cancelled, with
+`cancelled_by_client` for the requested run and `predecessor` for descendants. Their scheduled
+queue jobs are cancelled in the same transaction. Records remain; a repeated close or cancel
+returns the same record. A running writer returns `409 not_resumable`.
 
 `POST /v1/runs/{run_id}/messages` accepts `{message_id,text}` after authorization and
 ownership checks. Ticket and check runs return `409 not_resumable`. Whole-run roles can
@@ -171,8 +175,13 @@ one branch and then review, with each request naming its own executor. Copy prep
 prompts, checks, commit and delivery follow the same paths as real work.
 A marked write may push only to `eval/…`; an unmarked write may never push to `eval/…`.
 Both delivery paths enforce this rule and keep the existing default-branch guard and
-private-content scan. Refused pushes report `push_refused`. Eval commits are delivered and
-recorded like real commits; the API no longer returns `diff_base64` or reads diff exports.
+private-content scan. Refused pushes report `push_refused`. The optional nullable
+`status_detail` names the check with one fixed word: `bundle_heads`, `merge_base`, `eval_branch`,
+`default_branch`, `private_content`, `github_rejected`, `remote_refs`, `repository_read` or
+`git_failed`. Repository/token reads use `repository_read`; Git process failures and bundle
+export failures use `git_failed`. It contains no Git output, repository content or denied text.
+It is null for other reasons and records made before this field existed. Eval commits are
+delivered and recorded like real commits; the API no longer returns `diff_base64` or reads diff exports.
 
 ### Sealed check runs
 

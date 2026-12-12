@@ -212,6 +212,7 @@ def record(connection, saved: dict) -> dict:
         **{name: document[name] for name in ("repository", "branch", "mode", "role", "level")},
         "status": saved["status"],
         "status_reason": saved["status_reason"],
+        "status_detail": saved.get("status_detail"),
         "executor": saved["executor"],
         "configuration_hash": saved["configuration_hash"],
         "attempts": history,
@@ -326,7 +327,17 @@ def messaging(application, run_id, message):
     from homelab.tasks.slices import message as submit_message
 
     with connect() as connection:
-        return record(connection, submit_message(connection, application, run_id, message))
+        with connection.transaction():
+            store.lock(connection)
+            saved = store.row(connection, application, run_id)
+            if saved is not None and saved["status_reason"] == "closed_by_client":
+                if connection.execute(
+                    "SELECT 1 FROM homelab_run_messages WHERE run_id = %s AND message_id = %s",
+                    (run_id, message.message_id),
+                ).fetchone():
+                    return record(connection, saved)
+                raise RunError(409, "not_resumable")
+            return record(connection, submit_message(connection, application, run_id, message))
 
 
 def cancelling(application: str, run_id: UUID):

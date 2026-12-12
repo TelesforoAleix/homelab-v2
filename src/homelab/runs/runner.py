@@ -439,24 +439,36 @@ def push(task, copy, commit):
     """Return (end, pushed SHAs); inspect the exact outgoing range before delivery."""
     from homelab.runs import delivery
 
+    task.pop("status_detail", None)
     try:
         if not delivery.eval_branch_allowed(task):
+            task["status_detail"] = "eval_branch"
             return "push_refused", []
         refuse_branch(task)
     except Refused as refusal:
+        task["status_detail"] = (
+            "remote_refs" if str(refusal) == "default_branch_unknown" else "default_branch"
+        )
         return f"push_{refusal}", []
     if not COMMIT.fullmatch(commit):
+        task["status_detail"] = "git_failed"
         return "push_bad_commit", []
     try:
         with sealed_git_dir(copy) as git_dir:
             base = f"refs/remotes/origin/{task['branch']}"
-            delivery.git(git_dir, "merge-base", "--is-ancestor", base, commit)
+            try:
+                delivery.git(git_dir, "merge-base", "--is-ancestor", base, commit)
+            except delivery.Refused:
+                task["status_detail"] = "merge_base"
+                return "push_failed", []
             commits = delivery.git(git_dir, "rev-list", "--reverse", f"{base}..{commit}")
             commits = commits.stdout.decode("ascii").splitlines()
             if any(not COMMIT.fullmatch(sha) for sha in commits):
+                task["status_detail"] = "git_failed"
                 return "push_bad_commit", []
             refusal = private_content_check(task, git_dir, commit, commits=commits)
             if refusal:
+                task["status_detail"] = "private_content"
                 return refusal, []
             token = installation_token(task["repository"])
             result = subprocess.run(
@@ -491,16 +503,22 @@ def push(task, copy, commit):
                 timeout=GIT_SECONDS,
                 check=False,
             )
+    except GitHubTokenRefused:
+        task["status_detail"] = "repository_read"
+        return "push_failed", []
+    except delivery.Refused as refusal:
+        task["status_detail"] = refusal.detail
+        return "push_failed", []
     except (
         OSError,
         subprocess.SubprocessError,
-        GitHubTokenRefused,
-        delivery.Refused,
         UnicodeError,
     ):
+        task["status_detail"] = "git_failed"
         return "push_failed", []
     if result.returncode == 0:
         return "pushed", commits
+    task["status_detail"] = "github_rejected"
     moved = re.search(r"^!\t.*\[rejected\]", result.stdout, re.M)
     return ("push_rejected" if moved else "push_failed"), []
 
@@ -663,6 +681,11 @@ def run_task(task):
             "status": status,
             "reason": reason,
             "commits": commits,
+            **(
+                {"status_detail": task["status_detail"]}
+                if reason and reason.startswith("push") and task.get("status_detail")
+                else {}
+            ),
             **({"check": check_result} if check_result is not None else {}),
         }
     )
