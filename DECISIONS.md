@@ -1321,3 +1321,16 @@ arrives within 20 minutes. This corrects the entry of 2026-12-11 on disks, timer
 it says every run failed for days with no message. In fact the Claude login had ended around
 2026-12-06, no Claude run was tried until 2026-12-10, and then every run failed within seconds
 until the owner logged in again; the messages named the waiting work, not the login.
+
+**2026-12-11 — The fence image can start an empty test database.** An agent in the fence wrote
+database tests and could not run them, since its container held no Postgres; CI found the
+mistake after the agent had finished, and in one application 7 of 52 pull requests stopped
+that way in two weeks. The image now holds Postgres 17 and a `test-database` command that,
+only when called, starts one empty database on a Unix socket in `/tmp` with no TCP port, no
+password and no volume, and prints its URL; `tests/conftest.py` uses it when no database is
+named. The fence's limits, network and mounts do not change. The write-ahead log is kept small
+because the default one filled the 512 MB temporary disk. The files are copied from
+`pgvector/pgvector:pg17-bookworm`, the image CI's own database service uses, because Debian's
+`postgresql` packages bring `systemd` into the image and a test that is skipped without it then
+fails. `psql` from the copied files does not run against the image's older `libpq5`; nothing
+needs it.
