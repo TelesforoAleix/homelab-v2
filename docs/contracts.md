@@ -26,7 +26,9 @@ moved, and put incompatible changes under a new version that runs beside the old
   keeps working after a provider rollback; senders still send none. `GET /v1/contracts/usage`
   (`runs:read`) reports accepted shapes and unknown field paths, recorded by
   `src/homelab/api/contract_usage.py`; see [runs.md](runs.md#contract-usage).
-- **Answers:** attempts may include the optional `skills_opened` field; its meaning is in
+- **Answers:** attempts may include optional `skills_opened`; run records may include nullable
+  `status_detail` for `push_refused`. Closing a finished conversation keeps its ending and uses
+  `closed_by_client`. These compatible version-one extensions are defined in
   [run-api.md](run-api.md#requests-and-observations).
 - **Shapes:** `unversioned` counts every accepted request, including bodiless POSTs.
   Removing the optional request and message property produced no breaking finding in `compat`,

@@ -253,6 +253,7 @@ class RunRecord(Response):
     level: Literal["light", "standard", "strong"]
     status: RunStatus
     status_reason: str | None
+    status_detail: str | None = None
     executor: ExecutorSelection | None
     configuration_hash: str | None
     attempts: list[Attempt]

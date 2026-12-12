@@ -17,7 +17,7 @@ from pydantic import Field, TypeAdapter, ValidationError, model_validator
 from homelab.settings import get_settings
 from homelab.tasks.executors import Executor
 from homelab.tasks.runs import lock_task
-from homelab.tasks.store import Refused
+from homelab.tasks.store import PushDetail, Refused
 from homelab.tasks.submit import Strict
 
 Count = Annotated[int, Field(ge=0)]
@@ -80,6 +80,7 @@ class EndTask(Strict):
     job_id: int
     status: Literal["done", "escalated", "failed"]
     reason: str | None = None
+    status_detail: PushDetail | None = None
     commits: list[Annotated[str, Field(pattern=r"^[0-9a-f]{40,64}$")]] = Field(default_factory=list)
     check: CheckResult | None = None
 
@@ -197,6 +198,12 @@ def end_task(connection: Any, event: EndTask) -> list[int]:
         ).rowcount
         if not closed:
             return released
+        if event.status_detail is not None:
+            connection.execute(
+                """UPDATE homelab_runs SET status_detail = %s
+                   WHERE task_id = %s AND status_reason = 'push_refused'""",
+                (event.status_detail, event.task_id),
+            )
         if event.check is not None:
             connection.execute(
                 """UPDATE homelab_runs SET request = jsonb_set(request, '{check}', %s::jsonb)

@@ -1334,3 +1334,16 @@ because the default one filled the 512 MB temporary disk. The files are copied f
 `postgresql` packages bring `systemd` into the image and a test that is skipped without it then
 fails. `psql` from the copied files does not run against the image's older `libpq5`; nothing
 needs it.
+
+**2026-12-12 — Closing a finished run preserves its ending; push refusals name their check.**
+Client cleanup previously rewrote answered conversations as cancelled. Closing a finished
+conversation now keeps its status, final message and finish time, disables resume and records
+`closed_by_client`; queued work, descendants and usage-limit waits keep their cancellation
+semantics. Closed conversations reject new messages even after copy removal and release branch
+exclusion. Repeated closes do not change the record. Push refusals retain `push_refused` and
+add nullable `status_detail`, using only fixed check names, never Git output or denied content.
+Token acquisition is a repository read; failed bundle export is a Git failure. Ticket attempt
+outcomes and retry behavior remain unchanged; their end-task events carry the detail into the
+run, and whole-run completion stores it with the outcome in one transaction. Schema startup
+extends the existing reason check and adds the nullable column without rewriting old records.
+These are compatible additions to run-api version 1.

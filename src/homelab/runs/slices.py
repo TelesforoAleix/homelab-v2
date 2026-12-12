@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from homelab.runs import launcher, usage
 from homelab.runs.app import GitHubApp
+from homelab.runs.app import Refused as TokenRefused
 from homelab.runs.delivery import (
     Refused,
     authorization,
@@ -77,7 +78,10 @@ if assets:
 
 
 def installation_token(repository):
-    return GitHubApp().token(repository)
+    try:
+        return GitHubApp().token(repository)
+    except TokenRefused:
+        raise Refused("push_refused", detail="repository_read") from None
 
 
 def prepare(record, folder, *, cancelled=lambda: False):
@@ -86,7 +90,7 @@ def prepare(record, folder, *, cancelled=lambda: False):
     default, refs = remote_refs(document["repository"], token)
     branch = document["branch"] or default
     if document["mode"] == "write" and branch in {"main", default}:
-        raise Refused("push_refused")
+        raise Refused("push_refused", detail="default_branch")
     work_id = "run-" + record["id"].hex
     launcher.request({"op": "cli-create", "work_id": work_id})
     clone = {
@@ -340,7 +344,7 @@ def deliver(record, folder, *, cancelled=lambda: False):
         cancelled=cancelled,
     )
     if code != 0 or stopped != "exited":
-        raise Refused("push_refused")
+        raise Refused("push_refused", detail="git_failed")
     with checked_bundle(bundle, document, folder) as (directory, tip):
         if cancelled():
             raise Refused("interrupted")
@@ -387,12 +391,13 @@ def execute_turn(record, prompt, folder, turn_id, *, cancelled=lambda: False):
     output.metrics["seconds"] = time.monotonic() - started
     session = output.session or record.get("session_id")
 
-    def failed(reason):
+    def failed(reason, detail=None):
         # Keep measured usage even when the turn or its subsequent delivery fails.
         return (
             {
                 "status": "failed",
                 "status_reason": reason,
+                "status_detail": detail,
                 "resumable": False,
                 "skills_opened": output.skills_opened,
             },
@@ -425,7 +430,10 @@ def execute_turn(record, prompt, folder, turn_id, *, cancelled=lambda: False):
             else []
         )
     except Exception as error:
-        return failed(str(error) if isinstance(error, Refused) else "sandbox_error")
+        return failed(
+            str(error) if isinstance(error, Refused) else "sandbox_error",
+            error.detail if isinstance(error, Refused) else None,
+        )
     return (
         {**final_state(output.final), "skills_opened": output.skills_opened},
         session,

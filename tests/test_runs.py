@@ -557,3 +557,101 @@ def test_invalid_skill_names_refused(names):
     ]
     with pytest.raises(ValidationError):
         RunRequest.model_validate(body(assets=assets))
+
+
+@pytest.mark.parametrize("status", ["done", "question", "escalated", "waiting"])
+@pytest.mark.parametrize("retained_copy", [True, False])
+def test_close_finished_run_preserves_ending_and_is_idempotent(api, status, retained_copy):
+    run_id = post().json()["run_id"]
+    api.execute(
+        """UPDATE homelab_runs SET status = %s, final_message = 'Final answer',
+           status_reason = CASE WHEN %s = 'waiting' THEN 'client_step' END,
+           session_id = 'session', work_id = %s, resumable = %s,
+           finished_at = clock_timestamp() WHERE id = %s""",
+        (status, status, "copy" if retained_copy else None, retained_copy, run_id),
+    )
+    before = CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS).json()
+    endpoint = f"/v1/runs/{run_id}/cancel"
+    first = CLIENT.post(endpoint, headers=HEADERS)
+    assert first.status_code == 200
+    closed = first.json()
+    assert closed["status"] == status
+    assert closed["status_reason"] == "closed_by_client"
+    assert closed["status_detail"] is None
+    assert closed["final_message"] == "Final answer"
+    assert closed["finished_at"] == before["finished_at"]
+    assert not closed["resumable"]
+    assert CLIENT.post(endpoint, headers=HEADERS).json() == closed
+    assert (
+        CLIENT.post(
+            f"/v1/runs/{run_id}/messages",
+            headers=HEADERS,
+            json={"message_id": "new", "text": "Resume"},
+        ).json()["error"]
+        == "not_resumable"
+    )
+
+
+def test_schema_upgrades_old_reason_check_twice_without_changing_records(api):
+    run_id = post().json()["run_id"]
+    before = api.execute("SELECT to_jsonb(r) - 'status_detail' FROM homelab_runs r").fetchone()
+    definition = api.execute(
+        """SELECT pg_get_constraintdef(oid) FROM pg_constraint
+           WHERE conrelid = 'homelab_runs'::regclass
+             AND conname = 'homelab_runs_status_reason_check'"""
+    ).fetchone()[0]
+    old = definition.replace(", 'closed_by_client'::text", "")
+    assert "closed_by_client" not in old
+    api.execute("ALTER TABLE homelab_runs DROP CONSTRAINT homelab_runs_status_reason_check")
+    api.execute("ALTER TABLE homelab_runs ADD CONSTRAINT homelab_runs_status_reason_check " + old)
+    api.execute("ALTER TABLE homelab_runs DROP COLUMN IF EXISTS status_detail")
+    for _ in range(2):
+        apply_schema(api)
+        assert (
+            api.execute("SELECT to_jsonb(r) - 'status_detail' FROM homelab_runs r").fetchone()
+            == before
+        )
+        definition = api.execute(
+            """SELECT pg_get_constraintdef(oid) FROM pg_constraint
+               WHERE conrelid = 'homelab_runs'::regclass
+                 AND conname = 'homelab_runs_status_reason_check'"""
+        ).fetchone()[0]
+        assert "closed_by_client" in definition
+        assert api.execute("SELECT status_detail FROM homelab_runs").fetchone() == (None,)
+    api.execute(
+        "UPDATE homelab_runs SET status_reason = 'closed_by_client' WHERE id = %s", (run_id,)
+    )
+
+
+@pytest.mark.parametrize(
+    "detail",
+    [
+        "eval_branch",
+        "merge_base",
+        "private_content",
+        "github_rejected",
+        "remote_refs",
+        "repository_read",
+        "git_failed",
+        "default_branch",
+    ],
+)
+def test_ticket_push_detail_reaches_run_record(api, detail):
+    run_id = post().json()["run_id"]
+    task = claim.claim(api)
+    event = finish.EndTask(
+        event="end_task",
+        task_id=task["id"],
+        job_id=task["job_id"],
+        status="escalated",
+        reason="push_failed",
+        status_detail=detail,
+    )
+    finish.record(api, event)
+    saved = CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS).json()
+    assert saved["status_reason"] == "push_refused"
+    assert saved["status_detail"] == detail
+    finish.record(api, event)
+    assert CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS).json() == saved
+    api.execute("UPDATE homelab_runs SET status_reason = 'executor_gave_up'")
+    assert CLIENT.get(f"/v1/runs/{run_id}", headers=HEADERS).json()["status_detail"] is None

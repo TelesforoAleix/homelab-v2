@@ -65,9 +65,18 @@ def test_bundle_refuses_invalid_export(bundle, tmp_path, kind):
         document["base_commit"] = "f" * 40
     else:
         path.write_bytes(b"not a bundle")
-    with pytest.raises(delivery.Refused, match="push_refused"):
+    with pytest.raises(delivery.Refused, match="push_refused") as error:
         with delivery.checked_bundle(path, document, tmp_path):
             pytest.fail("must not accept invalid export")
+    assert (
+        error.value.detail
+        == {
+            "extra_head": "bundle_heads",
+            "different_head": "bundle_heads",
+            "wrong_base": "merge_base",
+            "corrupt": "git_failed",
+        }[kind]
+    )
 
 
 @pytest.mark.parametrize(
@@ -142,8 +151,9 @@ def test_delivery_push_is_nonforce_and_authentication_is_environment_only(
 
         monkeypatch.setattr(delivery.subprocess, "run", run)
         if code:
-            with pytest.raises(delivery.Refused, match="push_refused"):
+            with pytest.raises(delivery.Refused, match="push_refused") as error:
                 delivery.push_checked(directory, document, tip)
+            assert error.value.detail == "github_rejected"
         else:
             delivery.push_checked(directory, document, tip)
         command, options = next(call for call in calls if "push" in call[0])
@@ -158,8 +168,9 @@ def test_remote_default_is_rechecked_before_delivery(bundle, tmp_path, monkeypat
     github(monkeypatch)
     monkeypatch.setattr(delivery, "remote_refs", lambda r, t: ("slice/test", {}))
     with delivery.checked_bundle(path, document, tmp_path) as (directory, tip):
-        with pytest.raises(delivery.Refused, match="push_refused"):
+        with pytest.raises(delivery.Refused, match="push_refused") as error:
             delivery.push_checked(directory, document, tip)
+        assert error.value.detail == "default_branch"
 
 
 def test_public_scan_checks_intermediate_commits_even_when_tip_is_clean(
@@ -205,8 +216,9 @@ def test_deny_failures_keep_contract_reason_without_pushing(bundle, tmp_path, mo
             return original(directory, *args, **kwargs)
 
         monkeypatch.setattr(delivery, "git", refuse_push)
-        with pytest.raises(delivery.Refused, match="^push_refused$"):
+        with pytest.raises(delivery.Refused, match="^push_refused$") as error:
             delivery.push_checked(directory, document, tip)
+        assert error.value.detail == "private_content"
 
 
 @pytest.mark.parametrize("private", [False, True])
@@ -242,6 +254,7 @@ def test_ticket_push_returns_only_delivered_range_in_order(
     monkeypatch.setattr(subprocess, "run", run)
     result = runner.push(document, copy, tip)
     assert result == (outcome, [first, tip] if outcome == "pushed" else [])
+    assert document.get("status_detail") == (None if outcome == "pushed" else "github_rejected")
     assert len([call for call in calls if "rev-list" in call and "--reverse" in call]) == 1
 
 
@@ -264,6 +277,7 @@ def test_ticket_public_scan_refuses_intermediate_private_content(bundle, tmp_pat
     monkeypatch.setattr(runner, "installation_token", lambda _: pytest.fail("must not push"))
     end, commits = runner.push(document, copy, tip)
     assert end.startswith("push_private_content:")
+    assert document["status_detail"] == "private_content"
     assert commits == []
 
 
@@ -497,3 +511,119 @@ def test_push_checked_asks_for_workflows_only_when_a_workflow_changes(
         monkeypatch.setattr(delivery, "git", push)
         delivery.push_checked(directory, document, tip)
     assert asked == [expected]
+
+
+@pytest.mark.parametrize("output", [b"", b"ref: refs/heads/main\tHEAD\n"])
+def test_remote_refs_refusal_detail(monkeypatch, output):
+    monkeypatch.setattr(delivery, "git", lambda *a, **kw: SimpleNamespace(stdout=output))
+    with pytest.raises(delivery.Refused, match="^push_refused$") as error:
+        delivery.remote_refs("owner/repo", "token")
+    assert error.value.detail == "remote_refs"
+
+
+@pytest.mark.parametrize("failure", ["exit", "os", "timeout"])
+def test_git_failure_has_fixed_detail(monkeypatch, failure):
+    def run(*a, **kw):
+        if failure == "os":
+            raise OSError("private output")
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired("private command", 1)
+        return SimpleNamespace(returncode=1, stderr=b"private output")
+
+    monkeypatch.setattr(delivery.subprocess, "run", run)
+    with pytest.raises(delivery.Refused, match="^push_refused$") as error:
+        delivery.git(None, "ls-remote")
+    assert error.value.detail == "git_failed"
+    assert "private" not in str(error.value)
+
+
+@pytest.mark.parametrize("failure", ["token", "repository", "eval"])
+def test_push_read_and_eval_failures_have_fixed_details(bundle, tmp_path, monkeypatch, failure):
+    from homelab.runs.app import Refused as TokenRefused
+
+    _, path, document, _ = bundle
+    github(monkeypatch, private=True)
+    if failure == "token":
+
+        def token(*a, **kw):
+            raise TokenRefused("app_token_failed")
+
+        monkeypatch.setattr(delivery, "GitHubApp", lambda: SimpleNamespace(token=token))
+    elif failure == "repository":
+        real_client = httpx.Client
+        monkeypatch.setattr(
+            delivery.httpx,
+            "Client",
+            lambda **kw: real_client(
+                **kw,
+                transport=httpx.MockTransport(lambda r: httpx.Response(403)),
+            ),
+        )
+    else:
+        document["eval"] = {"set": "fixture"}
+    with delivery.checked_bundle(path, document, tmp_path) as (directory, tip):
+        with pytest.raises(delivery.Refused, match="^push_refused$") as error:
+            delivery.push_checked(directory, document, tip)
+    assert error.value.detail == ("eval_branch" if failure == "eval" else "repository_read")
+
+
+@pytest.mark.parametrize(
+    "detail",
+    ["eval_branch", "default_branch", "remote_refs", "merge_base", "repository_read", "git_failed"],
+)
+def test_ticket_refusal_checks_keep_fixed_detail(bundle, monkeypatch, detail):
+    from homelab.runs import runner
+
+    copy, _, document, tip = bundle
+    git(copy, "update-ref", "refs/remotes/origin/slice/test", document["base_commit"])
+    monkeypatch.setattr(runner, "refuse_branch", lambda *a: None)
+    monkeypatch.setattr(runner, "private_content_check", lambda *a, **kw: None)
+    if detail == "eval_branch":
+        document["eval"] = {"set": "fixture"}
+    elif detail in {"default_branch", "remote_refs"}:
+
+        def refuse(*a):
+            raise runner.Refused(
+                "default_branch_unknown" if detail == "remote_refs" else "default_branch_refused"
+            )
+
+        monkeypatch.setattr(runner, "refuse_branch", refuse)
+    elif detail == "repository_read":
+
+        def token(*a):
+            raise runner.GitHubTokenRefused("app_token_failed")
+
+        monkeypatch.setattr(runner, "installation_token", token)
+    else:
+        original = delivery.git
+
+        def fail(directory, *args, **kw):
+            if detail == "merge_base" and "merge-base" in args:
+                raise delivery.Refused("push_refused", detail="git_failed")
+            if detail == "git_failed" and "rev-list" in args:
+                raise delivery.Refused("push_refused", detail="git_failed")
+            return original(directory, *args, **kw)
+
+        monkeypatch.setattr(delivery, "git", fail)
+    ended, commits = runner.push(document, copy, tip)
+    assert ended.startswith("push") and commits == []
+    assert document["status_detail"] == detail
+
+
+def test_ticket_end_event_carries_detail_without_content(monkeypatch):
+    from homelab.runs import runner
+
+    task = {"id": 1, "job_id": 2, "slice": "fixture", "repository": "owner/repo"}
+    events = []
+
+    def work(task):
+        task["status_detail"] = "private_content"
+        return "escalated", "push_private_content: commit message", []
+
+    monkeypatch.setattr(runner, "work", work)
+    monkeypatch.setattr(runner, "refuse_branch", lambda *a: None)
+    monkeypatch.setattr(runner, "remove_copy", lambda *a: None)
+    monkeypatch.setattr(runner, "record", events.append)
+    monkeypatch.setattr(runner, "notify", lambda *a: None)
+    runner.run_task(task)
+    assert events[0]["status_detail"] == "private_content"

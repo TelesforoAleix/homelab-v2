@@ -48,7 +48,10 @@ cannot skip a late commit. Unlinked legacy tasks keep their existing queue behav
 
 Queued cancellation records `cancelled_by_client` and cancels descendants. The scheduled jobs
 of every run it cancels are cancelled in the same transaction, so they free the repository at
-once. Cancellation after claim returns `409 not_resumable`. Ticket messages also return `not_resumable` because that path
+once. Closing a finished conversation preserves its ending as described in the
+[cancel contract](run-api.md#requests-and-observations); closed conversations no longer exclude
+new work on the branch. Cancellation while running returns `409 not_resumable`.
+Ticket messages also return `not_resumable` because that path
 cannot resume a conversation. Slice, cut, review and inspect requests return
 `409 role_not_available` unless `HOMELAB_RUN_ROLES` enables the role (empty by default).
 Read mode for tickets/checks or disabled roles and any supplied `limits` return 409 with
@@ -156,7 +159,13 @@ launcher refusals later, never removing an in-use copy. Copy readiness and `resu
 after removal, while the harness login retains the session. Later messages prepare the
 branch again and resume that session; cancellation, deduplication, branch exclusion and
 usage-reset gates still apply. Partial preparations are recorded before creation too.
-Public deny hits and unreadable deny lists end `failed:push_refused`, without matched content or paths.
+Public deny hits and unreadable deny lists end `failed:push_refused`. A nullable
+`homelab_runs.status_detail` stores the fixed check name described in the
+[run API](run-api.md#executors-and-current-capability); completion writes it with the outcome in
+one transaction. Ticket delivery carries it through the end-task event, while whole-run delivery
+carries it through the slice loop. The run update trigger clears it for every other reason.
+Schema application adds the column and replaces the status-reason check to allow
+`closed_by_client` on existing databases, without rewriting existing records.
 
 The Python runner uses the same task store and Procrastinate transactions directly over the
 API's database login. A session advisory lock `(157442, 1)` excludes another `runs`; the
@@ -493,8 +502,8 @@ elapsed since the last turn ended. Queued/running copies are excluded; the store
 excludes a racing claim/message, and a launcher refusal means try later. Incomplete
 preparations are tracked for cleanup too. Removing a copy sets `resumable: false` and
 clears copy readiness, while keeping the harness session in its login. A later message to
-an uncancelled conversation queues `prepare` again from the branch, then resumes that
-session with its original executor. Cancellation still prevents messages. Usage-reset
+a conversation that has not been closed queues `prepare` again from the branch, then resumes that
+session with its original executor. Closing or cancelling still prevents messages. Usage-reset
 scheduling and message deduplication remain in force even after copy removal.
 
 At startup, launcher recovery removes this caller's task, CLI, bundle and usage containers

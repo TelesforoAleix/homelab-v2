@@ -4,7 +4,19 @@ from __future__ import annotations
 
 from graphlib import TopologicalSorter
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+
+PushDetail = Literal[
+    "bundle_heads",
+    "merge_base",
+    "eval_branch",
+    "default_branch",
+    "private_content",
+    "github_rejected",
+    "remote_refs",
+    "repository_read",
+    "git_failed",
+]
 
 QUEUE = "tasks"
 JOB = "run_coding_task"

@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from homelab.runs import launcher, slices, usage
+from homelab.tasks import runs as records
 from homelab.tasks import slices as store
 from homelab.tasks.executors import Executor, load_executors
 
@@ -143,12 +144,14 @@ class Service:
                     if isinstance(error, slices.Refused)
                     else "sandbox_error",
                 }
+                if isinstance(error, slices.Refused) and error.detail is not None:
+                    result["status_detail"] = error.detail
                 if not begun:
                     with self.database() as connection:
                         store.begin(connection, saved, saved["executor"])
             if not self.stop.is_set():
                 with self.database() as connection:
-                    store.complete(connection, saved, result, session, commits, metrics)
+                    records.complete(connection, saved, result, session, commits, metrics)
                 if result["status"] in {"failed", "cancelled"}:
                     with self.database() as connection:
                         store.sweep(connection, failed_only=True)
