@@ -10,7 +10,7 @@ responses or client submission code.
 submission returns `201 {"run_id":"<uuid>"}`, and a retry of the same validated request returns
 `200` with that id, without another task or job. A changed request returns
 `409 request_conflict`. Omitted optional fields and their explicit defaults compare equally. Real request retries
-retain their pre-overlay fingerprints across this upgrade.
+retain their fingerprints when nullable `work.overlay` and `harness` are omitted.
 Readers are tolerant with strict types: unknown fields are ignored, never stored or echoed,
 and their paths are recorded (see [Contract usage](runs.md#contract-usage)); senders still send
 none, as the published schemas say. Invalid types return
@@ -117,8 +117,17 @@ to keep in its records, outside PRs. Factory automation that submits it is a sep
 and `strong`, each an ordered, nonempty list. An entry is either `{configuration: pi/base}` or
 `{harness: codex|claude, model: ..., effort: ...}`; Codex requires effort. Unknown fields,
 missing rows, mixed kinds and unavailable Pi folders fail API startup. The first entry is
-recorded at submission; dispatch records the executor that actually runs and its hash.
+recorded at submission after any harness filter; dispatch records the executor that actually
+runs and its hash.
 `runs` does not read `homelab_roles`; no service reads that table.
+
+Optional `harness` is `codex` or `claude`, default null. When set, it keeps only that
+harness's entries from the role/level list, in their original order, at submission and
+dispatch. An empty filtered list returns `409 harness_not_available`, leaving no run,
+task or job. There is no fallback to another harness: a usage limit waits
+`waiting: usage_limit` with the normal retry policy. Omission or null keeps the full list
+and the existing request fingerprint. A non-null `harness` together with any eval mark,
+including a sealed check's mark, returns `422 invalid_request`.
 
 Pi hashes use the existing configuration manifest: SHA-256 of compact JSON encoding of sorted
 `[relative path, file SHA-256]` pairs, covering all regular UTF-8 files. CLI hashes cover canonical

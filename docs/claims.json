@@ -1588,43 +1588,43 @@
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      138,
-      151
+      142,
+      155
      ]
     },
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      92,
-      93
+      94,
+      95
      ]
     },
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      160,
-      160
+      162,
+      162
      ]
     },
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      183,
-      183
+      185,
+      185
      ]
     },
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      211,
-      211
+      213,
+      213
      ]
     },
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      218,
-      218
+      220,
+      220
      ]
     }
    ]
@@ -1811,15 +1811,15 @@
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      241,
-      244
+      245,
+      248
      ]
     },
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      284,
-      291
+      288,
+      295
      ]
     }
    ]
@@ -2630,21 +2630,21 @@
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
       80,
-      96
+      97
      ]
     },
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      170,
-      172
+      173,
+      175
      ]
     },
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      241,
-      244
+      244,
+      247
      ]
     }
    ]
@@ -2668,8 +2668,8 @@
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      138,
-      142
+      142,
+      146
      ]
     },
     {
@@ -2732,8 +2732,8 @@
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      359,
-      362
+      363,
+      366
      ]
     }
    ]
@@ -2750,15 +2750,15 @@
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      219,
-      220
+      222,
+      223
      ]
     },
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      178,
-      181
+      182,
+      185
      ]
     }
    ]
@@ -2767,8 +2767,8 @@
    "id": "con-run-api-shapes",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    33,
-    33
+    36,
+    36
    ],
    "text": "Run-api usage counts every accepted request as unversioned, including bodiless POSTs.",
    "sources": [
@@ -2785,8 +2785,8 @@
    "id": "con-run-api-breaks",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    38,
-    40
+    41,
+    43
    ],
    "text": "CI's run-api compat check passes only the breaks declared in contracts/run-api/breaks.json.",
    "sources": [
@@ -2803,8 +2803,8 @@
    "id": "con-decisions-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    46,
-    46
+    49,
+    49
    ],
    "text": "The decisions API is defined in decisions.py with the table in decisions.sql.",
    "sources": [
@@ -2828,8 +2828,8 @@
    "id": "con-decisions-scope",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    44,
-    44
+    47,
+    47
    ],
    "text": "POST /v1/decisions requires a bearer run key whose scopes include decisions:write.",
    "sources": [
@@ -2867,8 +2867,8 @@
    "id": "con-gateway-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    57,
-    58
+    60,
+    61
    ],
    "text": "Purposes live in config/litellm.yaml, policy in litellm_hooks.py, and the homelab-models network in compose.yaml.",
    "sources": [
@@ -2899,8 +2899,8 @@
    "id": "con-gateway-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    55,
-    55
+    58,
+    58
    ],
    "text": "The Telegram bot posts to HOMELAB_MODELS_BASE_URL plus /chat/completions with the model frontline.",
    "sources": [
@@ -2917,8 +2917,8 @@
    "id": "con-media-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    68,
-    69
+    71,
+    72
    ],
    "text": "Media models are in media_model_list in config/litellm.yaml, video job metadata in video_jobs.py and image cost accounting in image_costs.py.",
    "sources": [
@@ -2956,8 +2956,8 @@
    "id": "con-media-provider",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    66,
-    66
+    69,
+    69
    ],
    "text": "The gateway handles video routes and the api serves GET /v1/images/cost.",
    "sources": [
@@ -2981,8 +2981,8 @@
    "id": "con-knowledge-source",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    78,
-    78
+    81,
+    81
    ],
    "text": "app.py defines KnowledgeQuery and the query and answer routes.",
    "sources": [
@@ -3013,8 +3013,8 @@
    "id": "con-knowledge-user",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    77,
-    77
+    80,
+    80
    ],
    "text": "The bot's /ask posts the question as JSON to /v1/knowledge/answer, which the api serves.",
    "sources": [
@@ -3052,8 +3052,8 @@
    "id": "con-knowledge-fields",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    80,
-    80
+    83,
+    83
    ],
    "text": "The answer response has answer, refused and sources.",
    "sources": [
@@ -3070,8 +3070,8 @@
    "id": "con-client-env",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    87,
-    88
+    90,
+    91
    ],
    "text": "Settings define models_base_url with default http://litellm:4000/v1.",
    "sources": [
@@ -3088,8 +3088,8 @@
    "id": "con-launcher-version",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    94,
-    94
+    97,
+    97
    ],
    "text": "The launcher socket unit listens on /run/homelab-launcher.sock, and the launcher reads one newline-terminated JSON line of at most 64 KiB per connection.",
    "sources": [
@@ -3120,8 +3120,8 @@
    "id": "con-launcher-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    95,
-    96
+    98,
+    99
    ],
    "text": "Callers 21010, 21011 and 21020 are permitted launcher profiles.",
    "sources": [
@@ -3138,8 +3138,8 @@
    "id": "con-launcher-optional",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    100,
-    103
+    103,
+    106
    ],
    "text": "read_only, stdin and stream are optional launcher fields defaulting to false.",
    "sources": [
@@ -3163,8 +3163,8 @@
    "id": "con-deployer-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    109,
-    109
+    112,
+    112
    ],
    "text": "uid 21010 may only install through the deployer; uid 0 may install and roll back.",
    "sources": [
@@ -3181,8 +3181,8 @@
    "id": "con-deployer-fields",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    113,
-    114
+    116,
+    117
    ],
    "text": "The deployer requires seven manifest fields, allows optional host_files, and automatic lists factory.",
    "sources": [
@@ -3213,8 +3213,8 @@
    "id": "con-change-classes",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    118,
-    118
+    121,
+    121
    ],
    "text": "change-classes lines are a class followed by a pattern.",
    "sources": [
@@ -3231,8 +3231,8 @@
    "id": "con-change-classes-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    119,
-    120
+    122,
+    123
    ],
    "text": "The change-classes file is read by the runner before a merge and the deployer before an install.",
    "sources": [
@@ -3249,8 +3249,8 @@
    "id": "con-change-classes-self",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    123,
-    123
+    126,
+    126
    ],
    "text": "Files under .github are class 4.",
    "sources": [
@@ -3267,8 +3267,8 @@
    "id": "con-bot-orders-routes",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    127,
-    127
+    130,
+    130
    ],
    "text": "The order listener offers exactly GET /orders and POST /orders/<id>/ack on TCP 8110.",
    "sources": [
@@ -3292,8 +3292,8 @@
    "id": "con-inbox-commands",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    137,
-    137
+    140,
+    140
    ],
    "text": "homelab-inbox accepts list, file and done.",
    "sources": [
@@ -3310,8 +3310,8 @@
    "id": "con-queue-notice",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    147,
-    147
+    150,
+    150
    ],
    "text": "homelab-queue-notice takes text on stdin, optionally with --task.",
    "sources": [
@@ -3328,8 +3328,8 @@
    "id": "con-queue-notice-users",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    148,
-    149
+    151,
+    152
    ],
    "text": "The Mac queue calls homelab-queue-notice.",
    "sources": [
@@ -3346,8 +3346,8 @@
    "id": "con-mac-router-files",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    159,
-    161
+    162,
+    164
    ],
    "text": "offer.py writes public/homelab-offer.json, the router creates public/homelab-profile.json when it is absent, and providers.py reads the offer from the router's /homelab-offer.json.",
    "sources": [
@@ -3378,8 +3378,8 @@
    "id": "con-mac-router-strict",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    163,
-    163
+    166,
+    166
    ],
    "text": "The offer reader forbids unknown fields.",
    "sources": [
@@ -3396,8 +3396,8 @@
    "id": "con-mac-listener",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    168,
-    168
+    171,
+    171
    ],
    "text": "The listener runs on TCP 8091 and the bot posts to /backup with an empty body.",
    "sources": [
@@ -3421,8 +3421,8 @@
    "id": "con-profile-version",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    177,
-    177
+    180,
+    180
    ],
    "text": "homelab-profile accepts profiles.json versions 1 and 2.",
    "sources": [
@@ -3439,8 +3439,8 @@
    "id": "con-profile-fields",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    183,
-    184
+    186,
+    187
    ],
    "text": "The menu app decodes a services map whose entries carry optional allowed, state and running fields.",
    "sources": [
@@ -3464,8 +3464,8 @@
    "id": "con-context",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    188,
-    188
+    191,
+    191
    ],
    "text": "The context server runs docker with stdin and no network.",
    "sources": [
@@ -3482,8 +3482,8 @@
    "id": "con-context-tools",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    192,
-    193
+    195,
+    196
    ],
    "text": "Serena's configuration lists six fixed tools: find_symbol, get_symbols_overview, find_referencing_symbols, find_declaration, find_implementations and search_for_pattern.",
    "sources": [
@@ -3500,8 +3500,8 @@
    "id": "con-postgres",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    197,
-    197
+    200,
+    200
    ],
    "text": "Postgres 17 has the fixed address 172.18.0.2 on the default network.",
    "sources": [
@@ -3518,8 +3518,8 @@
    "id": "con-postgres-dump",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    203,
-    203
+    206,
+    206
    ],
    "text": "homelab-dump dumps every non-template database.",
    "sources": [
@@ -5118,8 +5118,8 @@
    "id": "con-client-key",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    87,
-    88
+    90,
+    91
    ],
    "text": "Settings define models_api_key as a SecretStr with default homelab.",
    "sources": [
@@ -5819,8 +5819,8 @@
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      359,
-      365
+      363,
+      369
      ]
     }
    ]
@@ -6295,8 +6295,8 @@
    "id": "con-run-inspect",
    "doc": "docs/contracts.md",
    "doc_lines": [
-    35,
-    36
+    38,
+    39
    ],
    "text": "The run-api accepts the additional inspect role and its reverse-direction enum finding is declared as an expand step.",
    "sources": [
@@ -6328,8 +6328,8 @@
     {
      "path": "src/homelab/contracts/run_api.py",
      "lines": [
-      255,
-      256
+      258,
+      259
      ]
     },
     {
@@ -6353,15 +6353,86 @@
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      242,
-      244
+      244,
+      246
      ]
     },
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      251,
-      257
+      253,
+      259
+     ]
+    }
+   ]
+  },
+  {
+   "id": "con-run-api-harness",
+   "doc": "docs/contracts.md",
+   "doc_lines": [
+    33,
+    33
+   ],
+   "text": "An optional harness restricts catalogue selection to entries for that harness at submission, whole-run dispatch and ticket dispatch.",
+   "sources": [
+    {
+     "path": "src/homelab/contracts/run_api.py",
+     "lines": [
+      91,
+      91
+     ]
+    },
+    {
+     "path": "src/homelab/runs/usage.py",
+     "lines": [
+      96,
+      98
+     ]
+    },
+    {
+     "path": "src/homelab/api/runs.py",
+     "lines": [
+      60,
+      66
+     ]
+    },
+    {
+     "path": "src/homelab/runs/slice_loop.py",
+     "lines": [
+      72,
+      79
+     ]
+    },
+    {
+     "path": "src/homelab/runs/runner.py",
+     "lines": [
+      587,
+      594
+     ]
+    }
+   ]
+  },
+  {
+   "id": "con-run-api-harness-fingerprint",
+   "doc": "docs/contracts.md",
+   "doc_lines": [
+    33,
+    34
+   ],
+   "text": "The null default for harness preserves existing request fingerprints by omitting the field from the request document.",
+   "sources": [
+    {
+     "path": "src/homelab/contracts/run_api.py",
+     "lines": [
+      91,
+      91
+     ]
+    },
+    {
+     "path": "src/homelab/tasks/runs.py",
+     "lines": [
+      58,
+      73
      ]
     }
    ]
@@ -6379,22 +6450,22 @@
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      138,
-      151
+      142,
+      155
      ]
     },
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      241,
-      244
+      245,
+      248
      ]
     },
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      284,
-      291
+      288,
+      295
      ]
     },
     {
@@ -7063,8 +7134,8 @@
     {
      "path": "src/homelab/tasks/runs.py",
      "lines": [
-      92,
-      92
+      94,
+      94
      ]
     }
    ],
@@ -7072,8 +7143,8 @@
     {
      "path": "src/homelab/api/runs.py",
      "lines": [
-      31,
-      31
+      32,
+      32
      ]
     }
    ]
@@ -7950,7 +8021,7 @@
    "doc": "docs/contracts.md",
    "doc_lines": [
     14,
-    40
+    43
    ]
   },
   {
@@ -7962,8 +8033,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    42,
-    50
+    45,
+    53
    ]
   },
   {
@@ -7980,8 +8051,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    52,
-    61
+    55,
+    64
    ]
   },
   {
@@ -7993,8 +8064,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    63,
-    72
+    66,
+    75
    ]
   },
   {
@@ -8006,8 +8077,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    74,
-    81
+    77,
+    84
    ]
   },
   {
@@ -8019,8 +8090,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    83,
-    90
+    86,
+    93
    ]
   },
   {
@@ -8033,8 +8104,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    92,
-    104
+    95,
+    107
    ]
   },
   {
@@ -8046,8 +8117,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    106,
-    114
+    109,
+    117
    ]
   },
   {
@@ -8059,8 +8130,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    116,
-    123
+    119,
+    126
    ]
   },
   {
@@ -8072,8 +8143,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    125,
-    133
+    128,
+    136
    ]
   },
   {
@@ -8085,8 +8156,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    135,
-    143
+    138,
+    146
    ]
   },
   {
@@ -8098,8 +8169,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    145,
-    152
+    148,
+    155
    ]
   },
   {
@@ -8112,8 +8183,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    154,
-    164
+    157,
+    167
    ]
   },
   {
@@ -8125,8 +8196,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    166,
-    173
+    169,
+    176
    ]
   },
   {
@@ -8138,8 +8209,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    175,
-    184
+    178,
+    187
    ]
   },
   {
@@ -8151,8 +8222,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    186,
-    193
+    189,
+    196
    ]
   },
   {
@@ -8165,8 +8236,8 @@
    ],
    "doc": "docs/contracts.md",
    "doc_lines": [
-    195,
-    203
+    198,
+    206
    ]
   }
  ]

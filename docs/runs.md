@@ -23,9 +23,12 @@ policy, even within one application. A new submission for an unlisted repository
 a branch equal to its listed default or `main` returns 409. Another application's run is 404.
 No repository policy lives in Postgres. API startup validates the file and
 `config/executors.yaml`; malformed data prevents start. The executor table maps each role and
-level to an ordered list of Pi configurations or CLI harnesses; the first entry and its hash
-are recorded at submission. Dispatch replaces that initial choice with the executor permitted
-by usage before each ticket attempt or the first whole-run attempt. `runs` never reads
+level to an ordered list of Pi configurations or CLI harnesses. The API filters that list by
+the request's optional `harness` before recording its first entry and hash. The whole-run loop
+and ticket path apply the same filter before usage selection, preserving the remaining order.
+Dispatch replaces the initial choice with the executor permitted by usage before each ticket
+attempt or the first whole-run attempt. Wire rules and refusals are in
+[run-api.md](run-api.md#executors-and-current-capability). `runs` never reads
 `homelab_roles`; the table remains in the schema, read by no service.
 
 A ticket write or sealed check becomes one ordinary task on the serial `tasks` queue, deferred through

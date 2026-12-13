@@ -93,6 +93,11 @@ def wait_until(harness, reading, now):
     )
 
 
+def for_harness(executors, harness):
+    """Keep the requested harness's entries in catalogue order; None keeps all entries."""
+    return [entry for entry in executors if harness is None or entry.harness == harness]
+
+
 def choose(executors, read, now):
     resets = []
     for executor in executors:

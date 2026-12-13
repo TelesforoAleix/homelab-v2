@@ -72,7 +72,10 @@ class Service:
                 choices = (
                     [Executor(**saved["executor"])]
                     if saved["harness_started"] or saved["request"].get("eval")
-                    else self.table[saved["request"]["role"]][saved["request"]["level"]]
+                    else usage.for_harness(
+                        self.table[saved["request"]["role"]][saved["request"]["level"]],
+                        saved["request"].get("harness"),
+                    )
                 )
                 readings = {}
 

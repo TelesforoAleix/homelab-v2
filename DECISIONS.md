@@ -1347,3 +1347,12 @@ outcomes and retry behavior remain unchanged; their end-task events carry the de
 run, and whole-run completion stores it with the outcome in one transaction. Schema startup
 extends the existing reason check and adds the nullable column without rewriting old records.
 These are compatible additions to run-api version 1.
+
+**2026-12-13 — A run may request one harness without vendor fallback.** The optional
+`harness` field restricts the ordered role/level catalogue to Codex or Claude at submission,
+whole-run dispatch and ticket dispatch. Usage limits keep the existing waiting and retry
+policy within that filtered list; an empty list is refused before storage. Eval marks already
+name an exact executor, so combining them with a harness is refused. Null harness values are
+omitted from stored request documents and fingerprints to preserve all existing retries.
+The executor catalogue stays unchanged. This is a compatible run-api version-one extension;
+Factory adopts it after updating its pinned contract.

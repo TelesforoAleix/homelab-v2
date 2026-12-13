@@ -581,13 +581,16 @@ def known_cost(item):
 
 
 def work(task):
-    """Select only by table order and usage; checks get one fresh-copy retry."""
+    """Select by requested harness, table order and usage; checks get one fresh-copy retry."""
     from homelab.runs import slices
 
     choices = (
         [Executor(**task["request"]["eval"]["executor"])]
         if task.get("eval_set") is not None
-        else load_executors()["ticket"][task["level"]]
+        else usage.for_harness(
+            load_executors()["ticket"][task["level"]],
+            (task.get("request") or {}).get("harness"),
+        )
     )
     RUNS.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=RUNS, prefix="usage-") as temporary:
