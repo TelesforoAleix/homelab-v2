@@ -88,6 +88,7 @@ class RunRequest(Tolerant):
     mode: Literal["write", "read"]
     role: Literal["slice", "ticket", "cut", "review", "check", "inspect"]
     level: Literal["light", "standard", "strong"]
+    harness: Literal["codex", "claude"] | None = None
     work: Work
     assets: list[Asset] = Field(default_factory=list, max_length=32)
     after: list[RequestId] = []
@@ -113,6 +114,8 @@ class RunRequest(Tolerant):
 
     @model_validator(mode="after")
     def constraints(self) -> RunRequest:
+        if self.harness is not None and self.eval is not None:
+            raise ValueError("harness is unavailable with an eval mark")
         if self.role == "check":
             if (
                 self.mode != "write"

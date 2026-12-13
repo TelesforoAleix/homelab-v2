@@ -366,6 +366,7 @@ def test_real_retry_accepts_a_pre_overlay_request_fingerprint(api):
     run_id = post().json()["run_id"]
     historical = RunRequest.model_validate(body()).model_dump()
     del historical["work"]["overlay"]  # This field did not exist before the upgrade.
+    del historical["harness"]
     historical["contract"] = 1  # Stored hashes keep the field that requests no longer carry.
     digest = hashlib.sha256(
         json.dumps(historical, sort_keys=True, separators=(",", ":")).encode()
@@ -509,6 +510,7 @@ def test_fingerprint_of_absent_contract_matches_a_stored_one():
     stored = RunRequest.model_validate(body()).model_dump()
     stored["contract"] = 1
     del stored["work"]["overlay"]
+    del stored["harness"]
     digest = hashlib.sha256(
         json.dumps(stored, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()

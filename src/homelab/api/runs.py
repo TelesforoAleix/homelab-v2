@@ -27,6 +27,7 @@ from homelab.contracts.run_api import (
     request_body,
     responses,
 )
+from homelab.runs import usage
 from homelab.settings import get_settings
 from homelab.tasks import runs as store
 from homelab.tasks.executors import Executor, load_executors
@@ -59,7 +60,10 @@ def configure_job(**options):
 def selected(body: RunRequest) -> Executor | None:
     if body.eval:
         return body.eval.executor
-    return executors()[body.role][body.level][0]
+    choices = usage.for_harness(executors()[body.role][body.level], body.harness)
+    if not choices:
+        raise RunError(409, "harness_not_available")
+    return choices[0]
 
 
 def create(identity: ApplicationKey, body: RunRequest, **kwargs):

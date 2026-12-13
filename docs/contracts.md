@@ -30,6 +30,9 @@ moved, and put incompatible changes under a new version that runs beside the old
   `status_detail` for `push_refused`. Closing a finished conversation keeps its ending and uses
   `closed_by_client`. These compatible version-one extensions are defined in
   [run-api.md](run-api.md#requests-and-observations).
+- **Requests:** optional `harness` restricts catalogue selection to one harness; its defaults
+  preserve existing fingerprints. This compatible version-one extension and its refusals are
+  defined in [run-api.md](run-api.md#executors-and-current-capability).
 - **Shapes:** `unversioned` counts every accepted request, including bodiless POSTs.
   Removing the optional request and message property produced no breaking finding in `compat`,
   so that removal has no break declaration. The added `inspect` role is an expand step;
