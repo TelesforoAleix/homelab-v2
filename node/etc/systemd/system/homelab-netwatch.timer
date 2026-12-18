@@ -1,0 +1,12 @@
+# Installed to /etc/systemd/system/homelab-netwatch.timer.
+[Unit]
+Description=Home Lab network check every minute
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1min
+AccuracySec=1s
+Unit=homelab-netwatch.service
+
+[Install]
+WantedBy=timers.target

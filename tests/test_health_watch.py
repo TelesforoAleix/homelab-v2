@@ -534,6 +534,7 @@ def test_committed_checks_are_well_formed_and_cover_every_timer():
     assert set(checks["logins"]) == {"claude", "codex"}
     unchecked = {
         "homelab-health.timer": "this check itself",
+        "homelab-netwatch.timer": "local network repair, independent of the volume and messaging",
         "homelab-watchdog.timer": "runs once per boot",
     }
     timers = {path.name for path in UNITS.glob("*.timer")}

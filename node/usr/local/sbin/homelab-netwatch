@@ -1,0 +1,142 @@
+#!/usr/bin/python3 -I
+"""Restart DHCP on networkd-managed carrier links without IPv4 after five checks."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+STATE = Path("/var/lib/homelab-netwatch/state.json")
+COMMAND_ERRORS = (OSError, subprocess.SubprocessError)
+
+
+def load_state() -> dict:
+    try:
+        data = json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {"unhealthy": 0, "reconfigured": []}
+    if (
+        not isinstance(data, dict)
+        or type(data.get("unhealthy")) is not int
+        or not 0 <= data["unhealthy"] <= 4
+        or not isinstance(data.get("reconfigured"), list)
+        or not all(isinstance(link, str) and link for link in data["reconfigured"])
+    ):
+        return {"unhealthy": 0, "reconfigured": []}
+    return data
+
+
+def save_state(state: dict) -> None:
+    STATE.parent.mkdir(mode=0o700, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=STATE.parent, prefix=".state.")
+    try:
+        with os.fdopen(descriptor, "w") as handle:
+            json.dump(state, handle)
+        os.replace(temporary, STATE)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def ip(*args: str) -> list[dict]:
+    result = subprocess.run(
+        ["ip", "-j", *args], capture_output=True, text=True, check=True, timeout=10
+    )
+    data = json.loads(result.stdout)
+    if not isinstance(data, list):
+        raise ValueError("expected a list")
+    return data
+
+
+def global_links(addresses: list[dict]) -> set[str]:
+    return {
+        link["ifname"]
+        for link in addresses
+        if link["ifname"] != "lo"
+        and "LOOPBACK" not in link.get("flags", [])
+        and any(
+            addr.get("family") == "inet" and addr.get("scope") == "global"
+            for addr in link.get("addr_info", [])
+        )
+    }
+
+
+def managed_links() -> set[str]:
+    result = subprocess.run(
+        ["networkctl", "list", "--json=short"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    data = json.loads(result.stdout)
+    if not isinstance(data, dict) or not isinstance(data.get("Interfaces"), list):
+        raise ValueError("expected an Interfaces list")
+    return {
+        link["Name"]
+        for link in data["Interfaces"]
+        if link.get("AdministrativeState") not in (None, "", "unmanaged")
+    }
+
+
+def check() -> int:
+    state = load_state()
+    routes = ip("-4", "route", "show", "default")
+    addressed = global_links(ip("-4", "addr", "show", "scope", "global"))
+    if routes and addressed:
+        if state["reconfigured"]:
+            print(f"homelab-netwatch: address back on {', '.join(sorted(addressed))}")
+        save_state({"unhealthy": 0, "reconfigured": []})
+        return 0
+
+    state["unhealthy"] += 1
+    failed = False
+    if state["unhealthy"] >= 5:
+        links = ip("link", "show")
+        managed = managed_links()
+        for link in links:
+            name = link["ifname"]
+            flags = link.get("flags", [])
+            if (
+                name not in managed
+                or name == "lo"
+                or "LOOPBACK" in flags
+                or "LOWER_UP" not in flags
+                or name in addressed
+            ):
+                continue
+            try:
+                subprocess.run(
+                    ["networkctl", "reconfigure", name],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=30,
+                )
+            except COMMAND_ERRORS as error:
+                print(
+                    f"homelab-netwatch: reconfigure {name} failed: {type(error).__name__}",
+                    file=sys.stderr,
+                )
+                failed = True
+                continue
+            print(f"homelab-netwatch: no address for 5 min; reconfigured {name}")
+            if name not in state["reconfigured"]:
+                state["reconfigured"].append(name)
+        state["unhealthy"] = 0
+    save_state(state)
+    return int(failed)
+
+
+def main() -> int:
+    try:
+        return check()
+    except (*COMMAND_ERRORS, ValueError) as error:
+        print(f"homelab-netwatch: check failed: {type(error).__name__}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
