@@ -1356,3 +1356,14 @@ name an exact executor, so combining them with a harness is refused. Null harnes
 omitted from stored request documents and fingerprints to preserve all existing retries.
 The executor catalogue stays unchanged. This is a compatible run-api version-one extension;
 Factory adopts it after updating its pinned contract.
+
+**2026-12-18 — A lost IPv4 address gets a local DHCP repair.** A short internet outage left
+Wi-Fi associated but without a DHCP lease for five hours. A minute timer now checks for both
+a default IPv4 route and a non-loopback global IPv4 address; five unhealthy checks ask
+networkd to reconfigure only carrier links without an address. It resets the count after a
+repair round and on health, recording repairs and one recovery in the journal, since a node
+without an address cannot send a message. The state lives outside the encrypted data volume.
+The unit keeps the health check's hardening, with only AF_UNIX and AF_NETLINK and an empty
+capability set: networkd runs as systemd-network and its D-Bus authorization accepts a root
+sender, so netwatch needs no CAP_NET_ADMIN. The timer uses one-second accuracy so systemd's
+default one-minute coalescing does not stretch five checks beyond the six-minute drill.

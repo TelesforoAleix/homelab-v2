@@ -339,3 +339,54 @@ def test_drift_units():
     assert timer.get("Timer", "OnBootSec") == "10min"
     assert timer.get("Timer", "OnUnitActiveSec") == "1h"
     assert timer.get("Timer", "Unit") == "homelab-drift.service"
+
+
+def test_netwatch_units_repair_locally_with_no_capabilities_or_ip_sockets():
+    service = ConfigParser(interpolation=None, strict=False)
+    service.read(UNITS / "homelab-netwatch.service")
+    assert service.get("Service", "Type") == "oneshot"
+    assert service.get("Service", "User") == "root"
+    assert service.get("Service", "ExecStart") == "/usr/local/sbin/homelab-netwatch"
+    assert service.get("Service", "StateDirectory") == "homelab-netwatch"
+    assert service.get("Service", "StateDirectoryMode") == "0700"
+    assert service.get("Service", "TimeoutStartSec") == "120"
+    assert service.get("Service", "CapabilityBoundingSet") == ""
+    assert service.get("Service", "RestrictAddressFamilies") == "AF_UNIX AF_NETLINK"
+    assert not service.has_option("Service", "LoadCredentialEncrypted")
+    assert not service.has_option("Unit", "OnFailure")
+    assert not service.has_option("Unit", "ConditionPathIsMountPoint")
+    assert not service.has_section("Install")
+    health = ConfigParser(interpolation=None, strict=False)
+    health.read(UNITS / "homelab-health.service")
+    for key in [
+        "UMask",
+        "NoNewPrivileges",
+        "AmbientCapabilities",
+        "ProtectSystem",
+        "ProtectHome",
+        "PrivateTmp",
+        "PrivateDevices",
+        "ProtectProc",
+        "ProtectKernelTunables",
+        "ProtectKernelModules",
+        "ProtectKernelLogs",
+        "ProtectControlGroups",
+        "ProtectClock",
+        "ProtectHostname",
+        "RestrictNamespaces",
+        "RestrictRealtime",
+        "RestrictSUIDSGID",
+        "LockPersonality",
+        "MemoryDenyWriteExecute",
+        "SystemCallArchitectures",
+        "SystemCallFilter",
+        "SystemCallErrorNumber",
+    ]:
+        assert service.get("Service", key) == health.get("Service", key)
+    timer = ConfigParser(interpolation=None)
+    timer.read(UNITS / "homelab-netwatch.timer")
+    assert timer.get("Timer", "OnBootSec") == "5min"
+    assert timer.get("Timer", "OnUnitActiveSec") == "1min"
+    assert timer.get("Timer", "AccuracySec") == "1s"
+    assert timer.get("Timer", "Unit") == "homelab-netwatch.service"
+    assert timer.get("Install", "WantedBy") == "timers.target"

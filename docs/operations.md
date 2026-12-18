@@ -259,6 +259,43 @@ To roll back, `sudo systemctl disable --now homelab-health.timer`, then remove t
 units, `/etc/homelab-health` and `/var/lib/homelab-health` and reload units. To roll back only
 the new checks, install the previous script and unit from git and remove `checks.json`.
 
+## Lost network address
+
+`homelab-netwatch.timer` starts five minutes after boot and checks every minute, including
+while the data volume is locked. Healthy means a default IPv4 route and a global IPv4 address
+on a non-loopback link. After five consecutive unhealthy checks, it asks networkd to
+reconfigure each link with carrier (`LOWER_UP`) and no global IPv4 address, then resets the
+count. A healthy check also resets the count. It never restarts a service or the machine,
+changes network configuration, or sends a message.
+
+The count and repaired links are in `/var/lib/homelab-netwatch/state.json` (`0600`); a missing
+or corrupt file starts at zero. Each `ip` call has a 10-second limit; each
+`networkctl reconfigure` has 30 seconds. Command failures are logged without command output,
+fail the unit, and leave the next timer check to try again. A failed repair does not stop
+repairs on other links. The service runs as root with no capabilities: networkd authorizes
+root through D-Bus and performs the privileged change itself.
+
+Read `journalctl -u homelab-netwatch` for `homelab-netwatch: no address for 5 min; reconfigured
+<link>` per successful repair and, once healthy after a repair, `homelab-netwatch: address
+back on <link(s)>` naming the links that now have addresses. No address values are logged.
+
+After merge and the owner's GitHub review, install the three files following
+[Installing host files](host-files.md) (show each installed-file diff before copying), using
+the install and validation lines in [Rebuilding the node](#rebuilding-the-node). Reload units,
+then run `sudo systemctl enable --now homelab-netwatch.timer` and
+`sudo systemctl start homelab-netwatch.service`. Check a healthy run with
+`systemctl status homelab-netwatch.service` and the journal; a healthy run without a preceding
+repair is silent. Roll back with `sudo systemctl disable --now homelab-netwatch.timer`;
+retain the state and restore any previous files from the host-file backup, then reload units.
+
+The owner's post-merge drill can interrupt SSH. First schedule a safety repair with
+`sudo systemd-run --unit=homelab-netwatch-safety --on-active=15min networkctl reconfigure <wifi link>`.
+Only after confirming the safety timer is scheduled, remove the Wi-Fi IPv4 address with
+`sudo ip -4 addr flush dev <wifi link>`. Reconnect and check that netwatch reconfigured the
+link within six minutes and the address returned, then cancel the safety timer with
+`sudo systemctl stop homelab-netwatch-safety.timer`. If netwatch fails, the safety repair
+reconfigures the link after 15 minutes; keep console access available if DHCP still fails.
+
 ## Node file drift
 
 `homelab-drift.timer` checks the checkout's git-tracked `node/` files against their installed
@@ -518,6 +555,7 @@ SSH accounts work through Tailscale.
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-queue-notice /usr/local/sbin/homelab-queue-notice
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-image-cost-notice /usr/local/sbin/homelab-image-cost-notice
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-health /usr/local/sbin/homelab-health
+   sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-netwatch /usr/local/sbin/homelab-netwatch
    sudo install -m 0755 -o root -g root node/usr/local/sbin/homelab-drift /usr/local/sbin/homelab-drift
    sudo install -d -m 0755 -o root -g root /etc/homelab-health
    sudo install -m 0644 -o root -g root node/etc/homelab-health/watch.json /etc/homelab-health/watch.json
@@ -550,6 +588,7 @@ SSH accounts work through Tailscale.
    sudo systemd-analyze --generators=yes verify /etc/systemd/system/homelab.service /etc/systemd/system/homelab-data.target /etc/systemd/system/homelab-notify@.service /etc/systemd/system/homelab-watchdog.service /etc/systemd/system/homelab-watchdog.timer /etc/systemd/system/homelab-telegram-bot.service /etc/systemd/system/homelab-bot-data-ready.service /etc/systemd/system/homelab-bot-data-released.service /etc/systemd/system/wifi-powersave-off.service /etc/systemd/system/homelab-copy-reminder.service /etc/systemd/system/homelab-copy-reminder.timer /etc/systemd/system/homelab-context-refresh.service /etc/systemd/system/homelab-context-refresh.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-image-cost-notice.service /etc/systemd/system/homelab-image-cost-notice.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-health.service /etc/systemd/system/homelab-health.timer
+   sudo systemd-analyze verify /etc/systemd/system/homelab-netwatch.service /etc/systemd/system/homelab-netwatch.timer
    sudo systemd-analyze verify /etc/systemd/system/homelab-drift.service /etc/systemd/system/homelab-drift.timer
    sudo rm -f /etc/systemd/system/homelab-offsite.service.d/hotfix-tar.conf
    sudo systemd-analyze verify /etc/systemd/system/homelab-offsite.service /etc/systemd/system/homelab-offsite.timer
@@ -653,7 +692,7 @@ SSH accounts work through Tailscale.
    sudo systemctl disable docker.service docker.socket containerd.service
    sudo systemctl enable --now tailscaled.service chrony.service wifi-powersave-off.service
    sudo systemctl enable homelab-telegram-bot.service homelab-bot-data-ready.service homelab-watchdog.timer homelab-copy-reminder.timer homelab-context-refresh.service homelab-context-refresh.timer homelab-image-cost-notice.timer homelab-dump.timer homelab-health.timer
-   sudo systemctl enable homelab-offsite.timer homelab-drift.timer
+   sudo systemctl enable homelab-offsite.timer homelab-drift.timer homelab-netwatch.timer
    sudo ufw default deny incoming
    sudo ufw default allow outgoing
    sudo ufw default deny routed

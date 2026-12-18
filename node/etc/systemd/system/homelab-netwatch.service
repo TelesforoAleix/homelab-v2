@@ -1,0 +1,49 @@
+# Installed to /etc/systemd/system/homelab-netwatch.service.
+[Unit]
+Description=Home Lab lost IPv4 address repair
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/homelab-netwatch
+StateDirectory=homelab-netwatch
+StateDirectoryMode=0700
+TimeoutStartSec=120
+UMask=0077
+
+# --- Privilege -------------------------------------------------------------
+NoNewPrivileges=yes
+# Root is authorized over D-Bus; networkd performs the privileged change.
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# --- Filesystem ------------------------------------------------------------
+# Only the state directory is writable (StateDirectory= adds it).
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+
+# --- Kernel and system -----------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+# --- Network ---------------------------------------------------------------
+# AF_UNIX for networkd D-Bus; AF_NETLINK for ip and link lookup.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+# --- System calls ----------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @obsolete @mount @swap @reboot @raw-io @debug @module @cpu-emulation
+SystemCallErrorNumber=EPERM
